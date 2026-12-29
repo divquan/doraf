@@ -2,8 +2,7 @@
 
 ## Status
 
-- **State**: Phase 1 done (2026-12-29). Phase 0 waits for the product owner to
-  accept ADR-0016. No application code has changed.
+- **State**: Phases 0 and 1 done (2026-12-29). Phase 2 in progress.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -20,7 +19,7 @@
 
 These change parts of ADR-0004, 0005, 0006, 0010, and 0012.
 [ADR-0016](../docs/decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-records that and must be accepted before any Go code is written.
+records that and is accepted.
 
 ## Goal and budgets
 
@@ -268,7 +267,7 @@ API stays in the repository, runnable, until Phase 7.
 
 Write ADR-0016. Update the affected architecture docs and the plan index.
 
-**Gate**: product owner accepts ADR-0016.
+**Gate**: product owner accepts ADR-0016. **Accepted on 2026-12-29.**
 
 ### Phase 1: Build the safety net
 

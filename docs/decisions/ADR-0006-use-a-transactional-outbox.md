@@ -3,6 +3,9 @@
 Status: Accepted  
 Date: 2026-07-30
 
+Partly superseded by
+[ADR-0016](ADR-0016-run-the-api-as-one-small-go-service.md): separate workers and a separate durable queue.
+
 ## Context
 
 After a payment commits, Dashchecker must not lose SMS, email, notification, and

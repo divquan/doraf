@@ -6,9 +6,9 @@ Last updated: 2026-12-29
 The NestJS API is organized by business capability rather than by generic
 controller, service, or database folders.
 
-These boundaries are independent of the framework. If
+These boundaries are independent of the framework. Under
 [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-is accepted, they become Go packages under `internal/`.
+they become Go packages under `internal/`.
 
 ## Identity
 

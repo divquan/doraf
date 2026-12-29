@@ -76,7 +76,7 @@ verified (`typecheck`, `build`, unit tests pass).
 **Rewrite update (Plan 005):** on 2026-12-29 the product owner chose to rewrite
 the API as one small Go service.
 [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-is awaiting acceptance. Phase 1 is done: the database suite is repaired, and the
+is accepted. Phase 1 is done: the database suite is repaired, and the
 black-box suite in `packages/api-contract` covers all 77 routes of the current
 API. It found that agents cannot withdraw in production and that the refund
 endpoints fail; see the problem list in

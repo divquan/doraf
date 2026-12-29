@@ -7,8 +7,8 @@
 **Confidence:** High for the blockers listed below.
 
 > **Later direction:** [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-> proposes one always-on Go service instead of a serverless deployment. If it is
-> accepted, this report is kept for its findings only. Plan 005 carries forward
+> chose one always-on Go service instead of a serverless deployment. This report
+> is kept for its findings only. Plan 005 carries forward
 > F-10 (OTP rate limits) and F-12 (unbounded lists).
 
 ## 1. Executive summary

@@ -229,5 +229,5 @@ The order service currently creates checkouts at serializable isolation with
 three immediate retries, and simultaneous checkouts fail often even with enough
 stock.
 [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-proposes read-committed with the explicit locks described above for checkout and
-payment acceptance. Each transaction would take its locks in one fixed order.
+chose read-committed with the explicit locks described above for checkout and
+payment acceptance. Each transaction takes its locks in one fixed order.

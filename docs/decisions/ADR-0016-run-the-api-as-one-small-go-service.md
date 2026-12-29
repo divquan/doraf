@@ -1,11 +1,11 @@
 # ADR-0016: Run the API as one small Go service
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-29
 
 The product owner chose the runtime, hosting, process model, and one-step
-cutover on 2026-12-29. This record becomes Accepted when the product owner
-accepts it as written. Nothing described here is deployed yet; the NestJS API
+cutover, and accepted this record, on 2026-12-29. Nothing described here is
+deployed yet; the NestJS API
 remains the running code until Phase 7 of
 [Plan 005](../../plans/005-rewrite-api-in-go.md).
 
@@ -68,7 +68,7 @@ evidence and exports are outside this decision and stay as they are.
 
 ## Supersedes
 
-If accepted, this supersedes parts of earlier decisions:
+This supersedes parts of earlier decisions:
 
 | Decision | Superseded | Still applies |
 | --- | --- | --- |
