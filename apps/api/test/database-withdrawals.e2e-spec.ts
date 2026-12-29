@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
+import { fakeCloudTasksClient } from './fake-cloud-tasks-client';
 import { PrismaService } from '../src/database/prisma.service';
 import { WithdrawalsService } from '../src/wallet/withdrawals.service';
 import { OtpTokenService } from '../src/agent-access/otp-token.service';
@@ -24,7 +25,10 @@ describe('Withdrawal settlement and database invariants (e2e)', () => {
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider('CLOUD_TASKS_CLIENT')
+      .useValue(fakeCloudTasksClient)
+      .compile();
     prisma = moduleRef.get(PrismaService);
     withdrawals = moduleRef.get(WithdrawalsService);
     otpTokens = moduleRef.get(OtpTokenService);
@@ -280,6 +284,7 @@ describe('Withdrawal settlement and database invariants (e2e)', () => {
   });
 
   it('records a manual payout, debits the wallet, and consumes the hold exactly once', async () => {
+    const manualReference = `MTN-MOMO-${randomUUID()}`;
     const fixture = await createWithdrawalFixture(
       prisma,
       'AWAITING_MANUAL_PAYMENT',
@@ -305,7 +310,7 @@ describe('Withdrawal settlement and database invariants (e2e)', () => {
       withdrawals.markManualPaid({
         withdrawalId: fixture.withdrawalId,
         confirmedNetAmountMinor: '2000',
-        reference: 'MTN-MOMO-123456',
+        reference: manualReference,
         reason: 'Paid via MTN MoMo',
         requestId: randomUUID(),
         actor,
@@ -313,7 +318,7 @@ describe('Withdrawal settlement and database invariants (e2e)', () => {
       withdrawals.markManualPaid({
         withdrawalId: fixture.withdrawalId,
         confirmedNetAmountMinor: '2000',
-        reference: 'MTN-MOMO-123456',
+        reference: manualReference,
         reason: 'Paid via MTN MoMo',
         requestId: randomUUID(),
         actor,
@@ -336,7 +341,7 @@ describe('Withdrawal settlement and database invariants (e2e)', () => {
       state: 'SUCCESS',
       payoutMethod: 'MANUAL',
       manualPaidById: administrator.id,
-      manualReference: 'MTN-MOMO-123456',
+      manualReference: manualReference,
     });
     expect(paid.manualPaidAt).toBeInstanceOf(Date);
     expect(await withdrawalState(prisma, fixture.withdrawalId)).toEqual({

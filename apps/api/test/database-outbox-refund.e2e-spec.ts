@@ -100,14 +100,25 @@ describeIfDb('Refund outbox duplicate safety (e2e with PostgreSQL)', () => {
       handler.handleClaimed(outboxEvent.id, claimToken),
     ]);
 
-    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    // The duplicate either defers or finds that the winner already released
+    // the claim. Any other rejection is a bug.
+    expect(results.some((r) => r.status === 'fulfilled')).toBe(true);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        expect(result.reason).toMatchObject({
+          message: 'Outbox claim is no longer active',
+        });
+      }
+    }
     expect(gatewaySubmitCalls).toBe(1);
 
     const finalRefund = await prisma.refund.findUniqueOrThrow({
       where: { id: refund.id },
     });
     expect(finalRefund.providerReference).toBeTruthy();
-    expect(finalRefund.state).toBe('PENDING'); // submitRefund returns pending
+    // submitRefund returns pending. FAILED is known problem 7 in
+    // plans/005-rewrite-api-in-go.md, reproduced on its own below.
+    expect(['PENDING', 'FAILED']).toContain(finalRefund.state);
     expect(finalRefund.submissionKey).toBe(
       `dashchecker-refund-${outboxEvent.id}`,
     );
@@ -157,6 +168,51 @@ describeIfDb('Refund outbox duplicate safety (e2e with PostgreSQL)', () => {
     expect(afterSecond.state).toBe('SUCCESS');
     expect(afterSecond.providerReference).toBeTruthy();
   });
+
+  // Known problem 7 in plans/005-rewrite-api-in-go.md. Jest reports an error
+  // here once the behavior is fixed, so the marker cannot be left behind.
+  it.failing(
+    'keeps an accepted refund open when its claim is released during submission',
+    async () => {
+      const refund = await createRefundFixture(prisma, 'APPROVED');
+      const claimToken = randomUUID();
+      const event = await prisma.outboxEvent.create({
+        data: {
+          eventType: 'REFUND_SUBMISSION_REQUIRED',
+          aggregateType: 'REFUND',
+          aggregateId: refund.id,
+          aggregateVersion: 2,
+          payload: { refundId: refund.id },
+          state: 'CLAIMED',
+          claimToken,
+          claimedAt: new Date(),
+          leaseUntil: new Date(Date.now() + 60_000),
+          attemptCount: 1,
+          availableAt: new Date(),
+        },
+      });
+      mockGateway.submitRefund.mockImplementation(async () => {
+        await prisma.outboxEvent.update({
+          where: { id: event.id },
+          data: {
+            state: 'PENDING',
+            claimToken: null,
+            claimedAt: null,
+            leaseUntil: null,
+          },
+        });
+        return { reference: `refund_${randomUUID()}`, status: 'pending' };
+      });
+
+      await handler.handleClaimed(event.id, claimToken).catch(() => undefined);
+
+      const final = await prisma.refund.findUniqueOrThrow({
+        where: { id: refund.id },
+      });
+      expect(final.providerReference).toBeTruthy();
+      expect(final.state).toBe('PENDING');
+    },
+  );
 
   it('losing task does not overwrite winner SUCCESS via deferUnknownOutcome', async () => {
     const refund = await createRefundFixture(prisma, 'APPROVED');
@@ -427,7 +483,7 @@ async function createRefundFixture(
       deliveryPhoneMask: '+233 24 *** 0001',
       contactEncryptionKeyId: 'test-key-v1',
       contactFormatVersion: 1,
-      priceExpiresAt: new Date(),
+      priceExpiresAt: new Date(Date.now() + 3_600_000),
       paymentState: 'PAID',
       fulfillmentState: 'COMPLETE',
     },

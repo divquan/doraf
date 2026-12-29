@@ -27,6 +27,8 @@ describeIfDb(
         get: jest.fn((key: string) => {
           if (key === 'DATABASE_URL') return databaseUrl;
           if (key === 'NODE_ENV') return nodeEnvironment;
+          if (key === 'HUBTEL_CLIENT_ID' || key === 'LOOPS_API_KEY')
+            return null;
           if (key === 'CLOUD_TASKS_AUDIENCE')
             return 'http://localhost:3000/internal/tasks/outbox';
           if (key === 'CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL')
@@ -42,6 +44,7 @@ describeIfDb(
             provide: PrismaService,
             useFactory: () => new PrismaService(config),
           },
+          { provide: ConfigService, useValue: config },
           OutboxService,
           {
             provide: PricingOutboxHandler,

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
+import { fakeCloudTasksClient } from './fake-cloud-tasks-client';
 import { WalletService } from '../src/wallet/wallet.service';
 import { PrismaService } from '../src/database/prisma.service';
 
@@ -22,7 +23,10 @@ describe('Wallet database integration & immutability (e2e)', () => {
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider('CLOUD_TASKS_CLIENT')
+      .useValue(fakeCloudTasksClient)
+      .compile();
 
     walletService = moduleRef.get(WalletService);
     prisma = moduleRef.get(PrismaService);

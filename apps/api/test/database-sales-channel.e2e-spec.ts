@@ -66,7 +66,7 @@ describe('agent web sales channel', () => {
     expect(ownChannel).toMatchObject({
       type: 'WEB',
       publicId: agent.webSalesId,
-      subdomainUrl: `https://${agent.webSalesId}.dashchecker.app`,
+      subdomainUrl: `http://${agent.webSalesId}.localhost:3003`,
     });
     const publicStore = await service.resolveWebChannel(agent.webSalesId);
     expect(publicStore.agent).toMatchObject({ displayName: agent.name });
@@ -80,15 +80,16 @@ describe('agent web sales channel', () => {
     ]);
 
     // Test updating storefront settings and custom slug
+    const slug = `store-${randomUUID().slice(0, 8)}`;
     const updatedChannel = await service.updateStorefront(agent.id, {
-      slug: 'test-agent-store',
+      slug,
       storeName: 'Test Agent Storefront',
       whatsappNumber: '233240000000',
     });
-    expect(updatedChannel.slug).toBe('test-agent-store');
-    expect(updatedChannel.publicId).toBe('test-agent-store');
+    expect(updatedChannel.slug).toBe(slug);
+    expect(updatedChannel.publicId).toBe(slug);
 
-    const slugResolved = await service.resolveWebChannel('test-agent-store');
+    const slugResolved = await service.resolveWebChannel(slug);
     expect(slugResolved.agent).toMatchObject({
       displayName: agent.name,
       storeName: 'Test Agent Storefront',
