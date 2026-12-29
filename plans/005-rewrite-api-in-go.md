@@ -2,7 +2,7 @@
 
 ## Status
 
-- **State**: Phases 0 and 1 done (2026-12-29). Phase 2 in progress.
+- **State**: Phases 0 to 2 done (2026-12-29). Phase 3 is next.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -291,9 +291,28 @@ CI fails if an image or memory budget is exceeded.
 
 **Gate**: schema diff is clean and budgets pass.
 
+**Passed on 2026-12-29.** `apps/api-go` builds the same schema as the 33 Prisma
+migrations except for two intended changes: no `QUEUED` outbox state, and a
+wider `withdrawal.destination_mask` (problem 11). Measured in its container:
+
+| | Measured | Budget |
+| --- | ---: | ---: |
+| Image, unpacked | 12.4 MB | 30 MB |
+| Image, compressed | 4.8 MB | 12 MB |
+| Memory, idle | 12 MB | 20 MB |
+| Memory, peak under load | 19 MB | 48 MB |
+| Start to first healthy response | 20 ms | 100 ms |
+| CPU per 1,000 requests | 0.13 s | 0.15 s |
+
+These will grow as the later phases add code. CI fails on the image and memory
+budgets; it only reports the last two, because shared build machines are too
+uneven. The catalog route was moved here from Phase 3 to give the load test a
+real query. `job` and `bootstrap-admin` come with the phases that need them.
+
 ### Phase 3: Identity, agents, catalog, pricing
 
-Sessions, OTP, passkeys, onboarding, storefronts, pricing, and rate limits.
+Sessions, OTP, passkeys, onboarding, storefronts, pricing, request validation,
+body size limits, and rate limits.
 
 **Gate**: contract tests pass, and passkey enrollment and login work on a real
 device.

@@ -7,9 +7,10 @@ import { createTemplate, removeLeftovers } from "./database.ts"
 import { ROUTES } from "./routes.ts"
 import { selectedTarget } from "./targets/index.ts"
 
-// Usage: run.ts [--record] [test file name fragments...]
+// Usage: run.ts [--record] [--only=<test name pattern>] [file name fragments...]
 const args = process.argv.slice(2)
 const record = args.includes("--record")
+const only = args.find((arg) => arg.startsWith("--only="))?.slice(7)
 const fragments = args.filter((arg) => !arg.startsWith("--"))
 
 const testDirectory = fileURLToPath(new URL("../tests/", import.meta.url))
@@ -34,6 +35,7 @@ const code = await new Promise<number>((resolve) => {
       "--import",
       import.meta.resolve("tsx"),
       "--test",
+      ...(only ? [`--test-name-pattern=${only}`] : []),
       `--test-concurrency=${process.env.CONTRACT_CONCURRENCY ?? 4}`,
       ...files.map((file) => join(testDirectory, file)),
     ],
@@ -50,11 +52,12 @@ const code = await new Promise<number>((resolve) => {
 })
 await removeLeftovers()
 
-const missing = fragments.length === 0 ? missingCoverage() : []
+const complete = fragments.length === 0 && !only
+const missing = complete ? missingCoverage() : []
 rmSync(coverageDirectory, { recursive: true })
 if (missing.length > 0) {
   console.error(`Routes not fully covered:\n  ${missing.join("\n  ")}`)
-} else if (fragments.length === 0) {
+} else if (complete) {
   console.log(`All ${ROUTES.length} routes covered`)
 }
 process.exitCode = code !== 0 || missing.length > 0 ? 1 : 0

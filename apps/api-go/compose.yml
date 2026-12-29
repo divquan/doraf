@@ -1,0 +1,33 @@
+# Runs the API on the server. README.md explains the files it expects.
+services:
+  api:
+    image: ${DASHCHECKER_IMAGE:-dashchecker-api}
+    build: .
+    restart: unless-stopped
+    env_file: api.env
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database-url
+      DASHCHECKER_CRYPTO_KEYS_JSON_FILE: /run/secrets/crypto-keys.json
+      PAYSTACK_SECRET_KEY_FILE: /run/secrets/paystack-secret-key
+      HUBTEL_CLIENT_SECRET_FILE: /run/secrets/hubtel-client-secret
+      LOOPS_API_KEY_FILE: /run/secrets/loops-api-key
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ${DASHCHECKER_SECRETS:-/etc/dashchecker/secrets}:/run/secrets:ro
+      - certificates:/data
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 128
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  certificates:

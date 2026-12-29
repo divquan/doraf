@@ -24,15 +24,17 @@ A full run takes about 30 seconds. To run some files only, name part of them:
 pnpm --filter @workspace/api-contract test wallet refunds
 ```
 
+To run some tests only, add `--only="<name pattern>"`.
+
 The suite creates and drops its own databases, all named `contract_*`. Do not
 run it twice at once on one server. No provider account or `.env` file is
 needed, and calls to any other outside address are blocked.
 
-| Variable                | Default                                                      |
-| ----------------------- | ------------------------------------------------------------ |
-| `CONTRACT_DATABASE_URL` | The `compose.test.yml` server. Its user must be a superuser. |
-| `CONTRACT_TARGET`       | `nest`                                                       |
-| `CONTRACT_CONCURRENCY`  | `4` test files at once                                       |
+| Variable                | Default                                                          |
+| ----------------------- | ---------------------------------------------------------------- |
+| `CONTRACT_DATABASE_URL` | The `compose.test.yml` server. Its user must be a superuser.     |
+| `CONTRACT_TARGET`       | `nest`; or `go`, after `pnpm --filter @dashchecker/api-go build` |
+| `CONTRACT_CONCURRENCY`  | `4` test files at once                                           |
 
 ## How it decides
 
@@ -58,9 +60,11 @@ git diff packages/api-contract/expected
 Read the diff. Recording saves whatever the API answers, although a server error
 fails the test unless it is named there.
 
-## Add the Go API
+## The Go API
 
-Implement `Target` (`src/target.ts`) next to `src/targets/nest.ts`, with an
-empty `knownProblems`, and register it in `src/targets/index.ts`. The tests
-should not need to change. `outboxTask` is `null` once the outbox runs inside
-the API; remove that route from `src/routes.ts` at the same time.
+`src/targets/go.ts` runs the Go API, and has no known problems to excuse. It
+serves only some routes so far, so CI runs part of the suite against it; each
+phase of the plan widens that part. The tests should not need to change.
+
+`outboxTask` is `null` there because the outbox will run inside the API. Remove
+that route from `src/routes.ts` once the NestJS API is gone.

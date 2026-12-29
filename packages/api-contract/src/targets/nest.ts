@@ -1,6 +1,5 @@
-import { execFile, spawn, type ChildProcess } from "node:child_process"
+import { execFile, type ChildProcess } from "node:child_process"
 import { createWriteStream, existsSync, type WriteStream } from "node:fs"
-import { createServer, type AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
@@ -13,6 +12,13 @@ import {
   STOREFRONT_URL,
 } from "../keys.ts"
 import type { RunningApi, StartOptions, Target } from "../target.ts"
+import {
+  baseEnvironment,
+  freePorts,
+  launch,
+  ready,
+  stopProcess,
+} from "./process.ts"
 
 const run = promisify(execFile)
 const apiDirectory = fileURLToPath(
@@ -53,8 +59,12 @@ export const nest: Target = {
     const env = environment(options, taskUrl)
     const log = createWriteStream(options.logFile, { flags: "a" })
     const processes = [
-      launch(["dist/main.js"], { ...env, PORT: String(apiPort) }, log),
-      launch(["dist/task-main.js"], { ...env, PORT: String(taskPort) }, log),
+      launchScript(["dist/main.js"], { ...env, PORT: String(apiPort) }, log),
+      launchScript(
+        ["dist/task-main.js"],
+        { ...env, PORT: String(taskPort) },
+        log
+      ),
     ]
     const url = `http://127.0.0.1:${apiPort}`
     try {
@@ -71,7 +81,7 @@ export const nest: Target = {
       url,
       outboxTask: { url: taskUrl, audience: TASK_AUDIENCE, token: TASK_TOKEN },
       async runJob(name) {
-        const job = launch(
+        const job = launchScript(
           ["dist/job-main.js", name],
           { ...env, WORKER_ENABLED: "true", WORKER_EXECUTION: "run-once" },
           log
@@ -102,11 +112,6 @@ export const nest: Target = {
     }
     return api
   },
-}
-
-/** Nothing is inherited, so a developer's own settings cannot leak in. */
-function baseEnvironment(): Record<string, string> {
-  return { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" }
 }
 
 function environment(options: StartOptions, taskUrl: string) {
@@ -144,59 +149,17 @@ function environment(options: StartOptions, taskUrl: string) {
   }
 }
 
-function launch(
+/** Runs one of the API's entry points with the fake providers in place. */
+function launchScript(
   args: string[],
   env: Record<string, string>,
   log: WriteStream
 ): ChildProcess {
   const [script, ...rest] = args
-  // The working directory has no .env file, so only `env` configures the API.
-  const child = spawn(
+  return launch(
     process.execPath,
     ["--require", preload, `${apiDirectory}${script}`, ...rest],
-    { cwd: tmpdir(), env, stdio: ["ignore", "pipe", "pipe"] }
+    env,
+    log
   )
-  child.stdout.pipe(log, { end: false })
-  child.stderr.pipe(log, { end: false })
-  return child
-}
-
-async function ready(url: string, child: ChildProcess, logFile: string) {
-  for (let waited = 0; waited < 30_000; waited += 100) {
-    if (child.exitCode !== null) break
-    const answered = await fetch(url).then(
-      () => true,
-      () => false
-    )
-    if (answered) return
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  throw new Error(`The API did not start. See ${logFile}`)
-}
-
-async function stopProcess(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null) return
-  const exited = new Promise((resolve) => child.once("exit", resolve))
-  child.kill("SIGTERM")
-  const timer = setTimeout(() => child.kill("SIGKILL"), 5_000)
-  await exited
-  clearTimeout(timer)
-}
-
-/** Holds every port open until all are chosen, so none is given out twice. */
-async function freePorts(count: number): Promise<number[]> {
-  const servers = await Promise.all(
-    Array.from({ length: count }, async () => {
-      const server = createServer()
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve)
-      )
-      return server
-    })
-  )
-  const ports = servers.map((server) => (server.address() as AddressInfo).port)
-  await Promise.all(
-    servers.map((server) => new Promise((resolve) => server.close(resolve)))
-  )
-  return ports
 }

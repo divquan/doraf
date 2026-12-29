@@ -80,8 +80,10 @@ is accepted. Phase 1 is done: the database suite is repaired, and the
 black-box suite in `packages/api-contract` covers all 77 routes of the current
 API. It found that agents cannot withdraw in production and that the refund
 endpoints fail; see the problem list in
-[Plan 005](../../plans/005-rewrite-api-in-go.md). No Go code exists yet, and
-Plan 004 provisioning is on hold.
+[Plan 005](../../plans/005-rewrite-api-in-go.md). Phase 2 is also done:
+`apps/api-go` has the configuration, schema, image, and budget checks that the
+later phases build on, but no business routes beyond the catalog. Plan 004
+provisioning is on hold.
 
 ## Capability status
 

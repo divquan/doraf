@@ -1,7 +1,8 @@
 import type { Target } from "../target.ts"
+import { go } from "./go.ts"
 import { nest } from "./nest.ts"
 
-const targets: Record<string, Target> = { nest }
+const targets: Record<string, Target> = { go, nest }
 
 export function selectedTarget(): Target {
   const name = process.env.CONTRACT_TARGET ?? "nest"
