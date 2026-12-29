@@ -49,9 +49,9 @@ At planned commit `3bfad014`:
 
 Dependency graph: `001 -> 002 -> 003 -> 004`.
 
-[Plan 005](005-rewrite-api-in-go.md) (PROPOSED) replaces this deployment target
-with one always-on Go service. If it is accepted, do not provision the Cloud
-Run and Cloud Tasks resources from Plan 004.
+[Plan 005](005-rewrite-api-in-go.md) replaces this deployment target with one
+always-on Go service. Its decision record, ADR-0016, is awaiting acceptance; do
+not provision the Cloud Run and Cloud Tasks resources from Plan 004 meanwhile.
 
 Each executor must run the verification gates in its plan before moving to the
 next part. Do not mark a part complete because the code compiles alone; the

@@ -2,7 +2,8 @@
 
 ## Status
 
-- **State**: Proposed. No application code has changed.
+- **State**: Phases 0 and 1 in progress. ADR-0016 is awaiting acceptance. No
+  application code has changed.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -17,8 +18,9 @@
 | Processes | One container runs the API, outbox, and scheduled work |
 | Existing data | Nothing is live, so cut over in one step |
 
-These change ADR-0004, 0005, 0006, and 0010. Phase 0 records that in ADR-0016
-before any code is written.
+These change parts of ADR-0004, 0005, 0006, 0010, and 0012.
+[ADR-0016](../docs/decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+records that and must be accepted before any Go code is written.
 
 ## Goal and budgets
 
@@ -83,7 +85,15 @@ observed running; the others come from reading the code.
 6. **The database tests are mostly broken.** 24 of 66 fail at `bb65502`,
    including every order test. At least 18 of these are test setup errors, not
    product bugs: adding one missing provider made 12 of 13 order tests pass,
-   and the thirteenth was problem 1.
+   and the thirteenth was problem 1. **Fixed in Phase 1.** The repaired tests
+   exposed problem 7.
+7. **An accepted refund can be marked failed (reproduced).** If the outbox claim
+   is released while a refund is being submitted, Paystack accepts the refund
+   but the handler's catch-all then sets it to `FAILED`
+   (`apps/api/src/refunds/refund-outbox.handler.ts:125`). Nothing reconciles a
+   `FAILED` refund, so the record stays wrong. A duplicate task or an expired
+   lease can release the claim. The delivery handler has the same shape and
+   would mark a sent voucher message `UNKNOWN`.
 
 ## Target design
 

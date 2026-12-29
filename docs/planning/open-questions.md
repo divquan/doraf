@@ -506,3 +506,17 @@ operators.
 - The expected closed-pilot infrastructure cost is $0–$2 monthly.
 - The expected small live infrastructure cost is $25–$30 monthly before
   transaction, messaging, USSD, domain, and inventory costs.
+
+## Proposed in Topic 19 — One small API service
+
+[ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+is awaiting product-owner acceptance. The product owner has already chosen Go,
+one small always-on server, one process for all API work, and a one-step
+cutover. These questions remain, with the default used if there is no answer:
+
+1. Where does PostgreSQL live? Default: Supabase, with the server in a nearby
+   region. Needed before Plan 005 Phase 2.
+2. Who handles HTTPS? Default: the Go binary. Needed before Phase 2.
+3. Where do the web applications run? Default: unchanged. Needed before Phase 3.
+4. Who receives failure alerts, and how? Default: email to one owner. Needed
+   before Phase 5.

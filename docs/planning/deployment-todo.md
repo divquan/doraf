@@ -17,6 +17,12 @@ audience pinned), Secret Manager bindings, and pilot evidence requirements.
 Do not claim delivery is `DELIVERED` merely because Cloud Tasks accepted a
 task; provider submission and later provider status remain separate states.
 
+> **On hold:** [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+> proposes one always-on Go service without Cloud Run, Cloud Tasks, or Cloud
+> Scheduler. Do not provision the live resources below while it is under review.
+> If it is accepted, this list is replaced by Phase 7 of
+> [Plan 005](../../plans/005-rewrite-api-in-go.md).
+
 ## F-01 — Scheduled execution
 
 - [x] Packaging: `Dockerfile` (pinned Node 20, non-root, no `.env`/build-arg secrets, frozen lockfile, `db:generate` + `build`) and `cloudbuild.yaml` build all three entrypoints (`dist/main.js`, `dist/task-main.js`, `dist/job-main.js`); local build verified (`pnpm --filter @dashchecker/api build`, `node --check`).

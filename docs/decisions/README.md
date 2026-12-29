@@ -21,6 +21,11 @@ architecture, security, money movement, or operations.
 - [ADR-0014: Administrator-confirmed manual payouts](ADR-0014-manual-payouts.md)
 - [ADR-0015: Use a resumable, server-tracked agent first-run onboarding](ADR-0015-agent-first-run-onboarding.md)
 
+## Proposed decisions
+
+- [ADR-0016: Run the API as one small Go service](ADR-0016-run-the-api-as-one-small-go-service.md)
+  would supersede parts of ADR-0004, 0005, 0006, 0010, and 0012
+
 ## Status values
 
 - Proposed

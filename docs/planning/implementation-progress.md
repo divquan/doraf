@@ -73,6 +73,13 @@ three entrypoint commands. Live provisioning is blocked until the operator
 supplies project/region/credentials/authorization; artifacts are locally
 verified (`typecheck`, `build`, unit tests pass).
 
+**Rewrite update (Plan 005):** on 2026-12-29 the product owner chose to rewrite
+the API as one small Go service.
+[ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+is awaiting acceptance. Phase 1, the black-box contract suite in
+`packages/api-contract`, comes first and runs against the current API. No Go
+code exists yet, and Plan 004 provisioning is on hold.
+
 ## Capability status
 
 | Capability                                  | Status   | Implemented evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Remaining before completion                                                                                                                    |

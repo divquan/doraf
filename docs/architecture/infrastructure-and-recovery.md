@@ -7,6 +7,11 @@ This is the MVP production baseline. Exact resource sizes remain configurable
 and must be load-tested; the security, isolation, backup, and recovery
 properties are requirements.
 
+[ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+proposes a single always-on server for the API. It would not relax the backup,
+encryption, and recovery requirements here, but one server cannot meet the
+multi-zone availability described below.
+
 ## Cloud and regions
 
 - Use AWS as the primary cloud.

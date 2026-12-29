@@ -1,13 +1,19 @@
 # System context and application architecture
 
 Status: Accepted direction  
-Last updated: 2026-07-30
+Last updated: 2026-12-29
 
 ## Architecture style
 
 Dashchecker starts as a modular monolith. Business capabilities are separated into
 NestJS modules with explicit ownership and interfaces, but they deploy as one
 API codebase plus a worker process.
+
+> **Proposed change:** [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+> would replace the NestJS API and the separate worker with one Go process that
+> serves HTTP, dispatches the outbox, and runs scheduled work. Module ownership,
+> the web applications, and the trust boundaries below would not change. This
+> page describes the code that runs today.
 
 Microservices are not an MVP goal. A module is extracted only when measured
 scale, security isolation, failure isolation, or team ownership justifies the
