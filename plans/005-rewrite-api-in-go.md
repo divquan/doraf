@@ -1,0 +1,297 @@
+# Plan 005: Rewrite the API as one small Go service
+
+## Status
+
+- **State**: Proposed. No application code has changed.
+- **Planned at**: commit `bb65502`, 2026-12-29
+- **Risk**: HIGH. This ports all money, voucher, and wallet logic.
+- **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
+  Cloud Run work is removed at cutover.
+
+### Decided by the product owner (2026-12-29)
+
+| Decision | Choice |
+| --- | --- |
+| Runtime | Go |
+| Hosting | One small always-on server |
+| Processes | One container runs the API, outbox, and scheduled work |
+| Existing data | Nothing is live, so cut over in one step |
+
+These change ADR-0004, 0005, 0006, and 0010. Phase 0 records that in ADR-0016
+before any code is written.
+
+## Goal and budgets
+
+One container from one small image, with nothing else to run except
+PostgreSQL.
+
+"Today" is the current API, measured. "Go spike" is a throwaway binary with a
+database pool and the passkey library, serving one real endpoint
+(`GET /v1/catalog/products`) from the same database. Both ran on the same
+4-core machine with local PostgreSQL 16; load was 10,000 requests at
+concurrency 20. The spike is a floor, not a forecast, so the budgets leave
+room above it.
+
+| | Today | Go spike | Budget |
+| --- | ---: | ---: | ---: |
+| Image, unpacked | 1.71 GB | 18 MB | 30 MB |
+| Image, compressed | 323 MB | 5 MB | 12 MB |
+| Memory, idle | 157 MB | 9 MB | 20 MB |
+| Memory, after load | 388 MB | 18 MB | 48 MB |
+| Start to first healthy response | ~800 ms | ~10 ms | 100 ms |
+| CPU per 1,000 requests | 0.53 s | 0.08 s | 0.15 s |
+
+Run the container with a **64 MB hard limit**. The spike also survived a 24 MB
+limit at a quarter of a CPU with no failed requests.
+
+Most of today's image is a 1.23 GB `node_modules` holding every workspace's
+dependencies, including the web apps' and development tools. At runtime the
+largest single dependency is the Cloud Tasks client, which this plan removes.
+
+## Problems found while measuring
+
+The rewrite must fix these, not port them. Items marked **reproduced** were
+observed running; the others come from reading the code.
+
+1. **Simultaneous checkouts fail (reproduced).** With 60 vouchers in stock:
+
+   | Checkouts at once | Failed today | Failed with read-committed |
+   | ---: | ---: | ---: |
+   | 2 | 20% | 0% |
+   | 5 | 40% | 0% |
+   | 10 | 70% | 0% |
+   | 20 | 73% | 0% |
+
+   `createWebOrder` uses serializable isolation with three immediate retries,
+   and the retry misses two of the error forms Prisma raises
+   (`apps/api/src/orders/orders.service.ts:811`). Buyers would see a 500. The
+   existing row locks already prevent double allocation: read-committed gave
+   185 successes out of 185 and no voucher reserved twice.
+2. **All buyers share one rate limit (reproduced).** The limiter keys on IP,
+   but every call arrives from a web app's server and none of them forwards the
+   buyer's address. Requests for different agents started getting `429` after
+   ten in a minute.
+3. **Agent OTP routes have no rate limit.** Anyone can trigger paid SMS
+   messages in bulk (finding F-10 in the serverless report).
+4. **Post-commit publishing can be skipped.** A trigger that arrives while
+   another pass is running returns immediately
+   (`cloud-tasks-outbox.dispatcher.ts:24`), so its event can wait up to 15
+   minutes for the repair job.
+5. **Two event types have no consumer.** `REFUND_APPROVAL_REQUIRED` and
+   `PAID_ORDER_INVENTORY_EXCEPTION` are missing from `OUTBOX_EVENT_TYPES`. They
+   stay `PENDING` forever and will trip the stuck-outbox check.
+6. **The database tests are mostly broken.** 24 of 66 fail at `bb65502`,
+   including every order test. At least 18 of these are test setup errors, not
+   product bugs: adding one missing provider made 12 of 13 order tests pass,
+   and the thirteenth was problem 1.
+
+## Target design
+
+```text
+web apps (server side) ──HTTPS──┐
+Paystack webhooks ──────HTTPS───┤
+                                ▼
+                 ┌──────────────────────────────┐
+                 │ dashchecker (one Go process) │
+                 │  HTTP API                    │──▶ Paystack, Hubtel, Loops
+                 │  outbox worker               │
+                 │  scheduled reconcilers       │
+                 └──────────────┬───────────────┘
+                                ▼
+                       PostgreSQL (Supabase)
+```
+
+### One binary
+
+`serve`, `migrate`, `seed`, `bootstrap-admin`, `job <name>` (manual run), and
+`healthcheck` (the image has no shell or curl).
+
+### Dependencies
+
+Use the standard library for routing, JSON, logging, crypto, and provider HTTP
+calls. Add only:
+
+- `pgx`: PostgreSQL driver and pool
+- `go-webauthn`: administrator passkeys
+- `golang.org/x/crypto/acme/autocert`: optional built-in HTTPS
+- `sqlc`: build-time only; generates typed code from plain SQL
+
+No ORM, web framework, dependency-injection container, or Google SDK.
+
+### Code layout
+
+Keep the ownership boundaries in `docs/architecture/modules.md`. Build in
+`apps/api-go`, then rename to `apps/api` at cutover.
+
+```text
+cmd/dashchecker/     subcommands and wiring
+internal/platform/   config, db, httpx, crypto, ratelimit, outbox, schedule
+internal/<domain>/   identity, agents, catalog, pricing, inventory, orders,
+                     payments, delivery, wallet, withdrawals, refunds,
+                     recovery, reporting
+migrations/          SQL, embedded in the binary
+```
+
+A thin `package.json` keeps `pnpm dev`, `build`, and `lint` working through
+Turborepo.
+
+### HTTP contract
+
+Keep all 77 routes, status codes, and JSON shapes, so web app changes stay
+small. Watch for:
+
+- errors are `{statusCode, message, error}`, and `message` is an array for
+  validation failures;
+- some endpoints return money as numbers and others as strings, so match each
+  one;
+- unknown request fields are rejected;
+- dates are ISO 8601 with milliseconds.
+
+### Database
+
+- PostgreSQL remains the source of truth. Keep every table, check, exclusion
+  rule, and append-only trigger.
+- Replace the 33 migrations with one baseline. Prove it by diffing schema dumps;
+  only intended differences may remain.
+- Drop the `QUEUED` outbox state, which only existed for Cloud Tasks.
+- **Checkout and payment acceptance**: read-committed with explicit row locks,
+  taken in one documented order. `database-constraints-and-indexes.md` already
+  allows locking or serializable.
+- **Withdrawals**: lock the wallet row before computing the balance.
+- Retry serialization and deadlock errors with jitter in one shared helper.
+  Never call a provider inside a transaction.
+- Batch statements. The measured checkout transaction takes about 24 round
+  trips; target 8 or fewer. This shortens lock time, and matters most when the
+  database is on another machine.
+- Pool of at most 5 connections, prepared statements on. Use Supabase's direct
+  or session connection, not the transaction pooler.
+
+### Background work
+
+One process replaces Cloud Tasks, the task consumer, seven Cloud Run Jobs, and
+Cloud Scheduler.
+
+- **Outbox**: a commit signals the worker immediately. Signals coalesce but are
+  never dropped (fixes problem 4). Otherwise the worker sleeps until the next
+  event is due, at most 30 seconds, so idle CPU stays near zero.
+- **Safety**: keep leases and `SKIP LOCKED`, so a crash or two overlapping
+  containers during a deploy cannot double-process work.
+- **Retries**: exponential backoff, ten attempts, then `FAILED` with an alert.
+- **Reconcilers**: keep today's schedules, plus one pass at startup to catch up
+  after downtime.
+- **Unhandled event types** become explicit administrator alerts, and a test
+  fails if any emitted type lacks a handler (fixes problem 5).
+
+### Rate limiting
+
+One process makes in-memory limits correct.
+
+- Web apps forward the buyer's IP with a shared secret; the API trusts the
+  header only when the secret matches. This is a small change in each app's API
+  helper.
+- Limit OTP requests by phone number as well as IP (fixes problems 2 and 3).
+
+### Bounded memory
+
+- Cap request bodies: 64 KB by default, 1 MB for inventory import.
+- Paginate every administration list (finding F-12).
+- Run the invariant audit as SQL aggregates and show the last result on the
+  dashboard, instead of loading every wallet on each page view.
+
+### Security
+
+- Keep the nine separate keys, AES-256-GCM formats, and HMAC inputs byte for
+  byte. Known values from the current code become test vectors.
+- `scratch` image, non-root, read-only filesystem, no Linux capabilities.
+- Secrets are root-owned files mounted read-only; Secret Manager goes away.
+  ADR-0012 still requires two recovery copies of the voucher master key.
+- Structured logs with allowed fields only, plus a test that vouchers, PINs,
+  OTPs, tokens, and full phone numbers never appear.
+
+## What you give up
+
+- **No redundancy.** If the server is down, checkout is down. Paystack retries
+  webhooks and startup reconciliation catches up, but buyers cannot pay
+  meanwhile. Use an external uptime monitor.
+- **You run the server.** OS patches, firewall, secrets, and disk space become
+  your job.
+- **Two languages.** The web apps stay TypeScript.
+- **Deploys cause a brief gap** of roughly a second while the container
+  restarts.
+
+## Phases
+
+Each phase ends with a gate that must pass before the next begins. The current
+API stays in the repository, runnable, until Phase 7.
+
+### Phase 0: Record the decisions
+
+Write ADR-0016. Update the affected architecture docs and the plan index.
+
+**Gate**: product owner accepts ADR-0016.
+
+### Phase 1: Build the safety net
+
+- Repair the 24 failing database tests against the current API.
+- Build a black-box suite that talks only HTTP and SQL, with fake Paystack,
+  Hubtel, and Loops servers. Cover all 77 routes, including errors.
+- Record the current API's responses as the expected results.
+- Add the simultaneous-checkout test.
+
+**Gate**: the suite passes on the current API, except for the known problems
+listed above, which are marked as expected failures.
+
+### Phase 2: Skeleton
+
+Config, database, errors, logging, health, migrations, image, and Compose file.
+CI fails if an image or memory budget is exceeded.
+
+**Gate**: schema diff is clean and budgets pass.
+
+### Phase 3: Identity, agents, catalog, pricing
+
+Sessions, OTP, passkeys, onboarding, storefronts, pricing, and rate limits.
+
+**Gate**: contract tests pass, and passkey enrollment and login work on a real
+device.
+
+### Phase 4: Inventory and voucher encryption
+
+**Gate**: each implementation decrypts what the other encrypted.
+
+### Phase 5: Checkout, payments, outbox, delivery
+
+**Gate**:
+
+- 20 simultaneous checkouts all succeed with enough stock;
+- the last voucher is never sold twice;
+- duplicate and out-of-order webhooks have one effect;
+- killing the process at each step loses no paid order or message.
+
+### Phase 6: Wallet, withdrawals, refunds, recovery, reporting
+
+**Gate**: concurrent withdrawals cannot overspend, the full contract suite
+passes, and all invariants hold after a randomized run.
+
+### Phase 7: Cut over
+
+- Deploy to the server and complete one sandbox purchase, refund, withdrawal,
+  and voucher recovery through the real web apps.
+- Test a database restore and a voucher decryption from the recovery key.
+- Soak for 24 hours within the memory budget.
+- Remove the NestJS code, `deploy/gcloud`, `cloudbuild.yaml`, and the Cloud
+  Tasks settings.
+
+**Gate**: product owner accepts the sandbox run. Live Paystack keys stay behind
+the existing launch gates.
+
+## Open questions
+
+Defaults apply unless the product owner says otherwise.
+
+| Question | Default | When needed |
+| --- | --- | --- |
+| Where does PostgreSQL live? | Stay on Supabase, with the server in a nearby region. Running it on the same server is cheaper and faster, but you own backups. | Phase 2 |
+| Who handles HTTPS? | The Go binary, which avoids a second container. Use a reverse proxy instead if other sites share the server. | Phase 2 |
+| Where do the web apps run? | Unchanged. Only their API address and forwarded-IP header change. | Phase 3 |
+| Who receives failure alerts, and how? | Email to one owner. | Phase 5 |
