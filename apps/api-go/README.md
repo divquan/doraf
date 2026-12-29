@@ -24,6 +24,20 @@ TEST_DATABASE_URL=postgresql://dashchecker_test:dashchecker_test@127.0.0.1:55434
 There is no `dev` script until cutover, because `pnpm dev` would start both APIs
 on one port.
 
+To use the web apps with this API, start it from the repository root. It has its
+own local database and prints a token for the first administrator:
+
+```bash
+apps/api-go/scripts/try.sh
+```
+
+In a second terminal, start the admin and agent apps, then open
+<http://localhost:3001/enroll>:
+
+```bash
+pnpm --filter admin --filter agent --parallel dev
+```
+
 ## Layout
 
 - `cmd/dashchecker`: commands and wiring
