@@ -1,0 +1,25 @@
+{
+  "too many requests": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 429,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "statusCode": 429,
+      "message": "ThrottlerException: Too Many Requests"
+    }
+  },
+  "a malformed product ID": {
+    "route": "POST /v1/admin/products/:productId/status",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Validation failed (uuid v 4 is expected)",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  }
+}

@@ -1,0 +1,2020 @@
+{
+  "public channel": {
+    "route": "GET /v1/sales-channels/web/:webSalesId",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "channel": {
+        "type": "WEB",
+        "publicId": "<sales-id:1>",
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      },
+      "agent": {
+        "displayName": "Contract Agent",
+        "storeName": "Contract Agent",
+        "tagline": null,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "whatsappNumber": null,
+        "themePreset": "default",
+        "announcement": null
+      },
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+          "status": "ACTIVE",
+          "retailPriceMinor": 1500,
+          "currency": "GHS"
+        }
+      ]
+    }
+  },
+  "checkout": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "productName": "WASSCE Checker",
+      "quantity": 2,
+      "currency": "GHS",
+      "totalMinor": 3000,
+      "deliveryPhoneMask": "+233 •• ••• 4567",
+      "deliveryEmailMask": "b••••@example.com",
+      "priceExpiresAt": "<time>",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "PENDING_AUTHORIZATION",
+        "providerStatus": "initialized",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "checkoutAccessToken": "<checkout-token:1>",
+      "checkoutAccessExpiresAt": "<time>",
+      "replayed": false
+    }
+  },
+  "payment request": {
+    "path": "/transaction/initialize",
+    "body": {
+      "email": "233241234567@guests.contract.test",
+      "amount": "3000",
+      "currency": "GHS",
+      "reference": "<payment:1>"
+    }
+  },
+  "checkout repeated with the same key": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "productName": "WASSCE Checker",
+      "quantity": 2,
+      "currency": "GHS",
+      "totalMinor": 3000,
+      "deliveryPhoneMask": "+233 •• ••• 4567",
+      "deliveryEmailMask": "b••••@example.com",
+      "priceExpiresAt": "<time>",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "PENDING_AUTHORIZATION",
+        "providerStatus": "initialized",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "checkoutAccessToken": "<checkout-token:1>",
+      "checkoutAccessExpiresAt": "<time>",
+      "replayed": true
+    }
+  },
+  "another checkout with the same key": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Idempotency key is already bound to a different request",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "checkout with no quantity": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "quantity must not be less than 1"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout with too many": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "quantity must not be greater than 5"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout with different phones": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Delivery phone numbers must match",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout with a foreign phone": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Enter a valid Ghana phone number",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout with different emails": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Delivery email addresses must match",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout with a bad email": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "deliveryEmail must be an email",
+        "deliveryEmailConfirmation must be an email"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout with an unknown product": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This checker is not available",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "checkout with a price": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "property priceMinor should not exist"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout without a key": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Idempotency-Key must contain 8 to 200 safe characters",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "checkout at an unknown shop": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Sales channel not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "checkout for more than the stock": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The requested quantity is not available right now",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "status without access": {
+    "route": "GET /v1/sales-channels/web/:webSalesId/orders/:orderReference",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "paymentState": "UNPAID",
+      "fulfillmentState": "PENDING",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "PENDING_AUTHORIZATION",
+        "providerStatus": "initialized",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>"
+      },
+      "delivery": {
+        "total": 0,
+        "pending": 0,
+        "delivered": 0,
+        "channels": []
+      }
+    }
+  },
+  "status with access": {
+    "route": "GET /v1/sales-channels/web/:webSalesId/orders/:orderReference",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "paymentState": "UNPAID",
+      "fulfillmentState": "PENDING",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "PENDING_AUTHORIZATION",
+        "providerStatus": "initialized",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "delivery": {
+        "total": 0,
+        "pending": 0,
+        "delivered": 0,
+        "channels": []
+      }
+    }
+  },
+  "status of an unknown order": {
+    "route": "GET /v1/sales-channels/web/:webSalesId/orders/:orderReference",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Order not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "verify before payment": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "paymentState": "UNPAID",
+      "fulfillmentState": "PENDING",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "RECONCILING",
+        "providerStatus": "ongoing",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "delivery": {
+        "total": 0,
+        "pending": 0,
+        "delivered": 0,
+        "channels": []
+      }
+    }
+  },
+  "verify without access": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/verify",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This checkout session has expired",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "reveal before payment": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/reveal",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Paid order is not ready yet",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "reveal without access": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/reveal",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This checkout session has expired",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "retry while a payment is open": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Finish or wait for the current payment attempt before retrying",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "webhook without a signature": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Invalid Paystack signature",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "webhook with a bad signature": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Invalid Paystack signature",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "webhook with a changed body": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Invalid Paystack signature",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "webhook that is not JSON": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "webhook for another payment": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accepted": true
+    }
+  },
+  "webhook for the wrong amount": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accepted": true
+    }
+  },
+  "order after a wrong amount": [
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 1,
+      "state": "VERIFYING",
+      "classification": "PENDING",
+      "provider_status": "success",
+      "reservation": "ACTIVE"
+    }
+  ],
+  "webhook repeated": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accepted": true
+    }
+  },
+  "status when paid": {
+    "route": "GET /v1/sales-channels/web/:webSalesId/orders/:orderReference",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "paymentState": "PAID",
+      "fulfillmentState": "COMPLETE",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "SUCCESS",
+        "providerStatus": "success",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "delivery": {
+        "total": 2,
+        "pending": 0,
+        "delivered": 0,
+        "channels": [
+          "SMS"
+        ]
+      }
+    }
+  },
+  "order when paid": [
+    {
+      "payment_state": "PAID",
+      "fulfillment_state": "COMPLETE",
+      "attempt_number": 1,
+      "state": "SUCCESS",
+      "classification": "ACCEPTED",
+      "provider_status": "success",
+      "reservation": "CONSUMED"
+    }
+  ],
+  "ledger when paid": [
+    {
+      "type": "SALE_CREDIT",
+      "amount_minor": "1000",
+      "source_type": "ORDER_SALE"
+    }
+  ],
+  "reveal": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/reveal",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "product": {
+        "code": "WASSCE",
+        "name": "WASSCE Checker"
+      },
+      "vouchers": [
+        {
+          "position": 1,
+          "serialNumber": "<serial:1>",
+          "pin": "<pin:1>"
+        },
+        {
+          "position": 2,
+          "serialNumber": "<serial:2>",
+          "pin": "<pin:2>"
+        }
+      ],
+      "usageReminder": "Each checker supports three checks for one candidate and examination year."
+    }
+  },
+  "voucher messages": [
+    "Dashchecker WASSCE 1/2: Serial <serial:1> PIN <pin:1>. Order <order:1>. Valid for 3 checks, locks to candidate/year.",
+    "Dashchecker WASSCE 2/2: Serial <serial:2> PIN <pin:2>. Order <order:1>. Valid for 3 checks, locks to candidate/year."
+  ],
+  "verify when paid": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "paymentState": "PAID",
+      "fulfillmentState": "COMPLETE",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "SUCCESS",
+        "providerStatus": "success",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "delivery": {
+        "total": 2,
+        "pending": 0,
+        "delivered": 0,
+        "channels": [
+          "SMS"
+        ]
+      }
+    }
+  },
+  "retry when paid": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This order has already been paid",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "verify finds the payment": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "paymentState": "PAID",
+      "fulfillmentState": "COMPLETE",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "SUCCESS",
+        "providerStatus": "success",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      }
+    }
+  },
+  "order after a failed payment": [
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 1,
+      "state": "FAILED",
+      "classification": "PENDING",
+      "provider_status": "failed",
+      "reservation": "RELEASED"
+    }
+  ],
+  "retry without access": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This checkout session has expired",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "retry without a key": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Idempotency-Key must contain 8 to 200 safe characters",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "retry": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "productName": "WASSCE Checker",
+      "quantity": 1,
+      "currency": "GHS",
+      "totalMinor": 1500,
+      "deliveryPhoneMask": "+233 •• ••• 4567",
+      "deliveryEmailMask": null,
+      "priceExpiresAt": "<time>",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "PENDING_AUTHORIZATION",
+        "providerStatus": "initialized",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "checkoutAccessToken": "<checkout-token:1>",
+      "checkoutAccessExpiresAt": "<time>",
+      "replayed": false
+    }
+  },
+  "retry repeated with the same key": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "productName": "WASSCE Checker",
+      "quantity": 1,
+      "currency": "GHS",
+      "totalMinor": 1500,
+      "deliveryPhoneMask": "+233 •• ••• 4567",
+      "deliveryEmailMask": null,
+      "priceExpiresAt": "<time>",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "PENDING_AUTHORIZATION",
+        "providerStatus": "initialized",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>",
+        "accessCode": "contract-access-code"
+      },
+      "checkoutAccessToken": "<checkout-token:1>",
+      "checkoutAccessExpiresAt": "<time>",
+      "replayed": true
+    }
+  },
+  "retry a fourth time": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The maximum number of payment attempts has been reached",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "order after three failed payments": [
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 1,
+      "state": "FAILED",
+      "classification": "PENDING",
+      "provider_status": "failed",
+      "reservation": "RELEASED"
+    },
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 2,
+      "state": "FAILED",
+      "classification": "PENDING",
+      "provider_status": "failed",
+      "reservation": "RELEASED"
+    },
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 3,
+      "state": "FAILED",
+      "classification": "PENDING",
+      "provider_status": "failed",
+      "reservation": "RELEASED"
+    }
+  ],
+  "checkout rejected by Paystack": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "productName": "WASSCE Checker",
+      "quantity": 1,
+      "currency": "GHS",
+      "totalMinor": 1500,
+      "deliveryPhoneMask": "+233 •• ••• 4567",
+      "deliveryEmailMask": null,
+      "priceExpiresAt": "<time>",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "FAILED",
+        "providerStatus": null,
+        "displayText": "Paystack rejected payment setup. Please confirm your details and try again.",
+        "authorizationExpiresAt": "<time>"
+      },
+      "checkoutAccessToken": "<checkout-token:1>",
+      "checkoutAccessExpiresAt": "<time>",
+      "replayed": false
+    }
+  },
+  "checkout when Paystack does not answer": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "productName": "WASSCE Checker",
+      "quantity": 1,
+      "currency": "GHS",
+      "totalMinor": 1500,
+      "deliveryPhoneMask": "+233 •• ••• 4567",
+      "deliveryEmailMask": null,
+      "priceExpiresAt": "<time>",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "RECONCILING",
+        "providerStatus": null,
+        "displayText": "Paystack checkout could not be confirmed. Please refresh the page before trying again.",
+        "authorizationExpiresAt": "<time>"
+      },
+      "checkoutAccessToken": "<checkout-token:1>",
+      "checkoutAccessExpiresAt": "<time>",
+      "replayed": false
+    }
+  },
+  "order when Paystack does not answer": [
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 1,
+      "state": "RECONCILING",
+      "classification": "PENDING",
+      "provider_status": "INITIATION_UNCONFIRMED",
+      "reservation": "ACTIVE"
+    }
+  ],
+  "order after the payment is started again": [
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 1,
+      "state": "PENDING_AUTHORIZATION",
+      "classification": "PENDING",
+      "provider_status": "initialized",
+      "reservation": "ACTIVE"
+    }
+  ],
+  "order nobody paid": [
+    {
+      "payment_state": "UNPAID",
+      "fulfillment_state": "PENDING",
+      "attempt_number": 1,
+      "state": "RECONCILING",
+      "classification": "PENDING",
+      "provider_status": "ongoing",
+      "reservation": "RELEASED"
+    }
+  ],
+  "recovery for an unknown order": {
+    "route": "POST /v1/buyer-recovery/request",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accepted": true,
+      "challengeId": "<uuid:1>",
+      "expiresAt": "<time>"
+    }
+  },
+  "recovery without an order": {
+    "route": "POST /v1/buyer-recovery/request",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "orderReference must match /^DRF-[a-f0-9]{24}$/i regular expression",
+        "orderReference must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "recovery": {
+    "route": "POST /v1/buyer-recovery/request",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accepted": true,
+      "challengeId": "<uuid:1>",
+      "expiresAt": "<time>"
+    }
+  },
+  "recovery with a wrong code": {
+    "route": "POST /v1/buyer-recovery/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "recovery verified": {
+    "route": "POST /v1/buyer-recovery/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "recoveryToken": "<token:1>",
+      "expiresAt": "<time>"
+    }
+  },
+  "recovery code used twice": {
+    "route": "POST /v1/buyer-recovery/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "recovered vouchers": {
+    "route": "GET /v1/buyer-recovery/vouchers",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "product": {
+        "code": "WASSCE",
+        "name": "WASSCE Checker"
+      },
+      "vouchers": [
+        {
+          "position": 1,
+          "serialNumber": "<serial:1>",
+          "pin": "<pin:1>"
+        },
+        {
+          "position": 2,
+          "serialNumber": "<serial:2>",
+          "pin": "<pin:2>"
+        }
+      ],
+      "usageReminder": "Each checker supports three checks and locks to one candidate and examination year after first use."
+    }
+  },
+  "recovered vouchers without a token": {
+    "route": "GET /v1/buyer-recovery/vouchers",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Recovery access is required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "recovered vouchers after the token expires": {
+    "route": "GET /v1/buyer-recovery/vouchers",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Recovery access has expired",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "email request": [
+    {
+      "idempotencyKey": "email-<uuid:1>-attempt-1",
+      "body": {
+        "transactionalId": "contract-loops-template",
+        "email": "buyer@example.com",
+        "dataVariables": {
+          "orderReference": "<order:1>",
+          "productCode": "WASSCE",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "vouchers": [
+            {
+              "position": 1,
+              "serialNumber": "<serial:1>",
+              "pin": "<pin:1>"
+            }
+          ],
+          "deliveryReference": "email-<uuid:1>-attempt-1"
+        }
+      }
+    }
+  ],
+  "delivery after a provider failure": [
+    {
+      "channel": "SMS",
+      "state": "UNKNOWN",
+      "attempt_count": 1
+    }
+  ],
+  "delivery later": [
+    {
+      "channel": "SMS",
+      "state": "UNKNOWN",
+      "attempt_count": 1
+    }
+  ],
+  "retry after the price expires": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders/:orderReference/retry",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This order price has expired. Please start a new checkout.",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "agent orders": {
+    "route": "GET /v1/agent-auth/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "publicReference": "<order:1>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:2>",
+          "publicReference": "<order:2>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "UNKNOWN",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "UNKNOWN"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:3>",
+          "publicReference": "<order:3>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            },
+            {
+              "channel": "EMAIL",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:4>",
+          "publicReference": "<order:4>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:5>",
+          "publicReference": "<order:5>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:6>",
+          "publicReference": "<order:6>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:7>",
+          "publicReference": "<order:7>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:8>",
+          "publicReference": "<order:8>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:9>",
+          "publicReference": "<order:9>",
+          "productName": "WASSCE Checker",
+          "quantity": 2,
+          "retailTotalMinor": "3000",
+          "agentProfitTotalMinor": "1000",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:10>",
+          "publicReference": "<order:10>",
+          "productName": "WASSCE Checker",
+          "quantity": 2,
+          "retailTotalMinor": "3000",
+          "agentProfitTotalMinor": "1000",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 10,
+        "totalPages": 1,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false
+      }
+    }
+  },
+  "agent orders, second page": {
+    "route": "GET /v1/agent-auth/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "publicReference": "<order:1>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:2>",
+          "publicReference": "<order:2>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:3>",
+          "publicReference": "<order:3>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 10,
+        "totalPages": 4,
+        "currentPage": 2,
+        "limit": 3,
+        "hasNextPage": true
+      }
+    }
+  },
+  "agent orders with a bad page": {
+    "route": "GET /v1/agent-auth/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "publicReference": "<order:1>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:2>",
+          "publicReference": "<order:2>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "UNKNOWN",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "UNKNOWN"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:3>",
+          "publicReference": "<order:3>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            },
+            {
+              "channel": "EMAIL",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:4>",
+          "publicReference": "<order:4>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:5>",
+          "publicReference": "<order:5>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:6>",
+          "publicReference": "<order:6>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:7>",
+          "publicReference": "<order:7>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:8>",
+          "publicReference": "<order:8>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:9>",
+          "publicReference": "<order:9>",
+          "productName": "WASSCE Checker",
+          "quantity": 2,
+          "retailTotalMinor": "3000",
+          "agentProfitTotalMinor": "1000",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:10>",
+          "publicReference": "<order:10>",
+          "productName": "WASSCE Checker",
+          "quantity": 2,
+          "retailTotalMinor": "3000",
+          "agentProfitTotalMinor": "1000",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 10,
+        "totalPages": 1,
+        "currentPage": 1,
+        "limit": 50,
+        "hasNextPage": false
+      }
+    }
+  },
+  "agent sales summary": {
+    "route": "GET /v1/agent-auth/sales-summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "today": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "profitMinor": "0"
+      },
+      "thisWeek": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "profitMinor": "0"
+      },
+      "total": {
+        "orderCount": 5,
+        "unitsSold": 6,
+        "profitMinor": "3000"
+      }
+    }
+  },
+  "admin orders": {
+    "route": "GET /v1/admin/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "publicReference": "<order:1>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:2>",
+          "publicReference": "<order:2>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "UNKNOWN",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "UNKNOWN"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:3>",
+          "publicReference": "<order:3>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            },
+            {
+              "channel": "EMAIL",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:4>",
+          "publicReference": "<order:4>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:5>",
+          "publicReference": "<order:5>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:6>",
+          "publicReference": "<order:6>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:7>",
+          "publicReference": "<order:7>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:8>",
+          "publicReference": "<order:8>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:9>",
+          "publicReference": "<order:9>",
+          "productName": "WASSCE Checker",
+          "quantity": 2,
+          "retailTotalMinor": "3000",
+          "agentProfitTotalMinor": "1000",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:10>",
+          "publicReference": "<order:10>",
+          "productName": "WASSCE Checker",
+          "quantity": 2,
+          "retailTotalMinor": "3000",
+          "agentProfitTotalMinor": "1000",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 10,
+        "totalPages": 1,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false
+      }
+    }
+  },
+  "admin orders, second page": {
+    "route": "GET /v1/admin/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "publicReference": "<order:1>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "SUBMITTED",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "SUBMITTED"
+            },
+            {
+              "channel": "EMAIL",
+              "status": "SUBMITTED"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:2>",
+          "publicReference": "<order:2>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 10,
+        "totalPages": 5,
+        "currentPage": 2,
+        "limit": 2,
+        "hasNextPage": true
+      }
+    }
+  },
+  "admin orders without a session": {
+    "route": "GET /v1/admin/orders",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "admin agent orders": {
+    "route": "GET /v1/admin/agents/:agentId/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "publicReference": "<order:1>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "UNPAID",
+          "fulfillmentState": "PENDING",
+          "deliveryStatus": "NOT_STARTED",
+          "deliveryChannels": [],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:2>",
+          "publicReference": "<order:2>",
+          "productName": "WASSCE Checker",
+          "quantity": 1,
+          "retailTotalMinor": "1500",
+          "agentProfitTotalMinor": "500",
+          "deliveryPhoneMask": "+233 •• ••• 4567",
+          "paymentState": "PAID",
+          "fulfillmentState": "COMPLETE",
+          "deliveryStatus": "UNKNOWN",
+          "deliveryChannels": [
+            {
+              "channel": "SMS",
+              "status": "UNKNOWN"
+            }
+          ],
+          "agentName": "Contract Agent",
+          "createdAt": "<time>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 10,
+        "totalPages": 5,
+        "currentPage": 1,
+        "limit": 2,
+        "hasNextPage": true
+      }
+    }
+  },
+  "admin agent summary": {
+    "route": "GET /v1/admin/agents/:agentId/summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "today": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
+      "thisWeek": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
+      "total": {
+        "orderCount": 5,
+        "unitsSold": 6,
+        "agentProfitMinor": "3000",
+        "platformProfitMinor": "6000",
+        "retailTotalMinor": "9000"
+      }
+    }
+  },
+  "inventory after sales": {
+    "route": "GET /v1/admin/inventory",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 0,
+            "available": 0,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "ACTIVE",
+          "counts": {
+            "total": 13,
+            "available": 5,
+            "reserved": 2,
+            "sold": 6,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:3>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "ACTIVE",
+          "counts": {
+            "total": 1,
+            "available": 1,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        }
+      ],
+      "batches": [
+        {
+          "id": "<uuid:4>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "Contract Vendor",
+          "vendorReference": "BATCH-14",
+          "acquisitionDate": "2026-01-15",
+          "unitAcquisitionCostMinor": 800,
+          "currency": "GHS",
+          "sourceRowCount": 5,
+          "acceptedRowCount": 5,
+          "importedAt": "<time>",
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        },
+        {
+          "id": "<uuid:5>",
+          "product": {
+            "id": "<uuid:3>",
+            "code": "NOVDEC_PRIVATE",
+            "name": "NOV/DEC Private Checker"
+          },
+          "vendorName": "Contract Vendor",
+          "vendorReference": "BATCH-9",
+          "acquisitionDate": "2026-01-15",
+          "unitAcquisitionCostMinor": 800,
+          "currency": "GHS",
+          "sourceRowCount": 1,
+          "acceptedRowCount": 1,
+          "importedAt": "<time>",
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        },
+        {
+          "id": "<uuid:6>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "Contract Vendor",
+          "vendorReference": "BATCH-8",
+          "acquisitionDate": "2026-01-15",
+          "unitAcquisitionCostMinor": 800,
+          "currency": "GHS",
+          "sourceRowCount": 8,
+          "acceptedRowCount": 8,
+          "importedAt": "<time>",
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        }
+      ]
+    }
+  }
+}

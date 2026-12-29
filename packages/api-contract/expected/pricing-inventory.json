@@ -1,0 +1,1108 @@
+{
+  "preview": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "valid": true,
+      "sourceRowCount": 2,
+      "acceptedRowCount": 2,
+      "errors": []
+    }
+  },
+  "preview with bad rows": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "valid": false,
+      "sourceRowCount": 4,
+      "acceptedRowCount": 1,
+      "errors": [
+        {
+          "rowNumber": 3,
+          "field": "serial_number",
+          "code": "DUPLICATE_SERIAL_IN_FILE",
+          "message": "Serial number duplicates row 2."
+        },
+        {
+          "rowNumber": 4,
+          "field": "pin",
+          "code": "DUPLICATE_PIN_IN_FILE",
+          "message": "PIN duplicates row 2."
+        },
+        {
+          "rowNumber": 5,
+          "field": "pin",
+          "code": "INVALID_PIN",
+          "message": "PIN must contain exactly 12 digits."
+        },
+        {
+          "rowNumber": 5,
+          "field": "serial_number",
+          "code": "MISSING_SERIAL",
+          "message": "Serial number is required."
+        }
+      ]
+    }
+  },
+  "preview with no rows": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "entries must contain at least 1 elements"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "preview without a session": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "import": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "batchId": "<uuid:1>",
+      "importedVoucherCount": 2
+    }
+  },
+  "import the same vouchers again": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "code": "INVENTORY_IMPORT_INVALID",
+      "message": "Inventory entries failed validation",
+      "errors": [
+        {
+          "rowNumber": 2,
+          "field": "pin",
+          "code": "PIN_ALREADY_EXISTS",
+          "message": "PIN already exists in inventory."
+        },
+        {
+          "rowNumber": 2,
+          "field": "serial_number",
+          "code": "SERIAL_ALREADY_EXISTS",
+          "message": "Serial number already exists in inventory."
+        },
+        {
+          "rowNumber": 3,
+          "field": "pin",
+          "code": "PIN_ALREADY_EXISTS",
+          "message": "PIN already exists in inventory."
+        },
+        {
+          "rowNumber": 3,
+          "field": "serial_number",
+          "code": "SERIAL_ALREADY_EXISTS",
+          "message": "Serial number already exists in inventory."
+        }
+      ]
+    }
+  },
+  "import for an unknown product": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "code": "INVENTORY_PRODUCT_NOT_FOUND",
+      "message": "Inventory product <uuid:1> was not found"
+    }
+  },
+  "import with a bad date and cost": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "acquisitionDate must use YYYY-MM-DD",
+        "acquisitionDate must be a valid ISO 8601 date string",
+        "unitAcquisitionCostMinor must be a non-negative integer string",
+        "unitAcquisitionCostMinor must be shorter than or equal to 18 characters"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "import as support": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient role",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "inventory": {
+    "route": "GET /v1/admin/inventory",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 0,
+            "available": 0,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 2,
+            "available": 2,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:3>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 0,
+            "available": 0,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        }
+      ],
+      "batches": [
+        {
+          "id": "<uuid:4>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "First Vendor",
+          "vendorReference": "INV-1",
+          "acquisitionDate": "2026-02-28",
+          "unitAcquisitionCostMinor": 850,
+          "currency": "GHS",
+          "sourceRowCount": 2,
+          "acceptedRowCount": 2,
+          "importedAt": "<time>",
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        }
+      ]
+    }
+  },
+  "inventory without a session": {
+    "route": "GET /v1/admin/inventory",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "batch": {
+    "route": "GET /v1/admin/inventory/batches/:batchId",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "product": {
+        "id": "<uuid:2>",
+        "code": "WASSCE",
+        "name": "WASSCE Checker"
+      },
+      "vendorName": "First Vendor",
+      "vendorReference": "INV-1",
+      "acquisitionDate": "2026-02-28",
+      "unitAcquisitionCostMinor": 850,
+      "currency": "GHS",
+      "sourceRowCount": 2,
+      "acceptedRowCount": 2,
+      "importedAt": "<time>",
+      "uploader": {
+        "displayName": "Contract Administrator"
+      },
+      "vouchers": [
+        {
+          "id": "<uuid:3>",
+          "serialMask": "******0001",
+          "pinMask": "********8901",
+          "availability": "AVAILABLE",
+          "disputeDisposition": "NONE",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:4>",
+          "serialMask": "******0002",
+          "pinMask": "********8901",
+          "availability": "AVAILABLE",
+          "disputeDisposition": "NONE",
+          "createdAt": "<time>"
+        }
+      ]
+    }
+  },
+  "batch that does not exist": {
+    "route": "GET /v1/admin/inventory/batches/:batchId",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Inventory batch not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "inventory events": [
+    {
+      "event_type": "IMPORTED",
+      "count": 2
+    }
+  ],
+  "pricing before any policy": {
+    "route": "GET /v1/admin/products/pricing",
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "UNAVAILABLE",
+          "policy": null
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "UNAVAILABLE",
+          "policy": null
+        },
+        {
+          "id": "<uuid:3>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "UNAVAILABLE",
+          "policy": null
+        }
+      ],
+      "agents": [
+        {
+          "id": "<uuid:4>",
+          "name": "Contract Agent",
+          "phoneMask": "+233 •• ••• 0037",
+          "status": "ACTIVE",
+          "webSalesId": "<sales-id:1>",
+          "overrideCount": 0
+        }
+      ],
+      "viewerRole": "ADMINISTRATOR"
+    }
+  },
+  "set a default price": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "policy": {
+        "id": "<uuid:1>",
+        "productId": "<uuid:2>",
+        "basePriceMinor": 1000,
+        "maximumRetailPriceMinor": 2000,
+        "currency": "GHS",
+        "effectiveFrom": "<time>",
+        "effectiveTo": null,
+        "reason": "Launch price",
+        "createdAt": "<time>",
+        "updatedAt": "<time>"
+      },
+      "clampedPriceCount": 0,
+      "replayed": false
+    }
+  },
+  "the same key for another price": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Idempotency key is already bound to a different request",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "default price with no idempotency key": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Idempotency-Key must contain 8 to 200 safe characters",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "default price with a short idempotency key": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Idempotency-Key must contain 8 to 200 safe characters",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "default price with a maximum below base": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Maximum retail price must be at least the base price",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "default price with a negative price": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "basePriceMinor must not be less than 0"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "default price with a fraction": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "basePriceMinor must be an integer number"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "default price with no reason": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must match /\\S/ regular expression",
+        "reason must be longer than or equal to 5 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "default price for an unknown product": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Product not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "default price as support": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient role",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "pricing": {
+    "route": "GET /v1/admin/products/pricing",
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "UNAVAILABLE",
+          "policy": null
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "UNAVAILABLE",
+          "policy": {
+            "id": "<uuid:3>",
+            "productId": "<uuid:2>",
+            "basePriceMinor": 1000,
+            "maximumRetailPriceMinor": 2000,
+            "currency": "GHS",
+            "effectiveFrom": "<time>",
+            "effectiveTo": null,
+            "reason": "Launch price",
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        },
+        {
+          "id": "<uuid:4>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "UNAVAILABLE",
+          "policy": null
+        }
+      ],
+      "agents": [
+        {
+          "id": "<uuid:5>",
+          "name": "Contract Agent",
+          "phoneMask": "+233 •• ••• 0037",
+          "status": "ACTIVE",
+          "webSalesId": "<sales-id:1>",
+          "overrideCount": 0
+        }
+      ],
+      "viewerRole": "ADMINISTRATOR"
+    }
+  },
+  "pricing without a session": {
+    "route": "GET /v1/admin/products/pricing",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "activate": {
+    "route": "POST /v1/admin/products/:productId/status",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "code": "WASSCE",
+      "name": "WASSCE Checker",
+      "status": "ACTIVE"
+    }
+  },
+  "status with a bad value": {
+    "route": "POST /v1/admin/products/:productId/status",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "status must be one of the following values: ACTIVE, UNAVAILABLE"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "status of an unknown product": {
+    "route": "POST /v1/admin/products/:productId/status",
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Product not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "activate a product without a price": {
+    "route": "POST /v1/admin/products/:productId/status",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "code": "BECE",
+      "name": "BECE Checker",
+      "status": "ACTIVE"
+    }
+  },
+  "set a retail price": {
+    "route": "POST /v1/agent-auth/prices/:productId",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "price": {
+        "id": "<uuid:1>",
+        "agentId": "<uuid:2>",
+        "productId": "<uuid:3>",
+        "retailPriceMinor": 1500,
+        "currency": "GHS",
+        "version": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>"
+      },
+      "replayed": false
+    }
+  },
+  "retail price below base": {
+    "route": "POST /v1/agent-auth/prices/:productId",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Retail price is outside the permitted range",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "retail price above the maximum": {
+    "route": "POST /v1/agent-auth/prices/:productId",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Retail price is outside the permitted range",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "retail price that is text": {
+    "route": "POST /v1/agent-auth/prices/:productId",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "retailPriceMinor must not be greater than 9007199254740991",
+        "retailPriceMinor must not be less than 0",
+        "retailPriceMinor must be an integer number"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "retail price without a key": {
+    "route": "POST /v1/agent-auth/prices/:productId",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Idempotency-Key must contain 8 to 200 safe characters",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "retail price of an unknown product": {
+    "route": "POST /v1/agent-auth/prices/:productId",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "No active pricing policy exists for this product",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "agent prices": {
+    "route": "GET /v1/agent-auth/prices",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "product": {
+          "id": "<uuid:1>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+          "status": "ACTIVE"
+        },
+        "pricing": {
+          "currency": "GHS",
+          "basePriceMinor": 1000,
+          "maximumRetailPriceMinor": 2000,
+          "retailPriceMinor": 1500,
+          "profitMinor": 500,
+          "source": "DEFAULT"
+        }
+      }
+    ]
+  },
+  "public channel with a price": {
+    "route": "GET /v1/sales-channels/web/:webSalesId",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "channel": {
+        "type": "WEB",
+        "publicId": "<sales-id:1>",
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      },
+      "agent": {
+        "displayName": "Contract Agent",
+        "storeName": "Contract Agent",
+        "tagline": null,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "whatsappNumber": null,
+        "themePreset": "default",
+        "announcement": null
+      },
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+          "status": "ACTIVE",
+          "retailPriceMinor": 1500,
+          "currency": "GHS"
+        }
+      ]
+    }
+  },
+  "override a price": {
+    "route": "POST /v1/admin/products/:productId/agent-overrides/:agentId",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "override": {
+        "id": "<uuid:1>",
+        "agentId": "<uuid:2>",
+        "productId": "<uuid:3>",
+        "basePriceMinor": 900,
+        "maximumRetailPriceMinor": 1400,
+        "currency": "GHS",
+        "effectiveFrom": "<time>",
+        "effectiveTo": null,
+        "reason": "Volume seller",
+        "createdAt": "<time>",
+        "updatedAt": "<time>"
+      },
+      "clampedPriceCount": 1,
+      "replayed": false
+    }
+  },
+  "override for nobody": {
+    "route": "POST /v1/admin/products/:productId/agent-overrides/:agentId",
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Agent or product not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "override with nothing to change": {
+    "route": "POST /v1/admin/products/:productId/agent-overrides/:agentId",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "At least one override value is required",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "agent prices are clamped to the override": {
+    "route": "GET /v1/agent-auth/prices",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "product": {
+          "id": "<uuid:1>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+          "status": "ACTIVE"
+        },
+        "pricing": {
+          "currency": "GHS",
+          "basePriceMinor": 900,
+          "maximumRetailPriceMinor": 1400,
+          "retailPriceMinor": 1400,
+          "profitMinor": 500,
+          "source": "AGENT_OVERRIDE"
+        }
+      }
+    ]
+  },
+  "overrides": {
+    "route": "GET /v1/admin/agents/:agentId/pricing-overrides",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "overrides": [
+        {
+          "id": "<uuid:1>",
+          "productId": "<uuid:2>",
+          "productCode": "WASSCE",
+          "productName": "WASSCE Checker",
+          "basePriceMinor": 900,
+          "maximumRetailPriceMinor": 1400,
+          "effectiveFrom": "<time>",
+          "effectiveTo": null,
+          "reason": "Volume seller",
+          "createdAt": "<time>"
+        }
+      ],
+      "products": [
+        {
+          "id": "<uuid:3>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "ACTIVE",
+          "policy": null
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "ACTIVE",
+          "policy": {
+            "id": "<uuid:4>",
+            "productId": "<uuid:2>",
+            "basePriceMinor": 1000,
+            "maximumRetailPriceMinor": 2000,
+            "currency": "GHS",
+            "effectiveFrom": "<time>",
+            "effectiveTo": null,
+            "reason": "Launch price",
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        },
+        {
+          "id": "<uuid:5>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "UNAVAILABLE",
+          "policy": null
+        }
+      ]
+    }
+  },
+  "overrides without a session": {
+    "route": "GET /v1/admin/agents/:agentId/pricing-overrides",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "close an override without a reason": {
+    "route": "POST /v1/admin/agents/:agentId/pricing-overrides/:overrideId/close",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must match /\\S/ regular expression",
+        "reason must be longer than or equal to 5 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "close an override": {
+    "route": "POST /v1/admin/agents/:agentId/pricing-overrides/:overrideId/close",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "override": {
+        "id": "<uuid:1>",
+        "agentId": "<uuid:2>",
+        "productId": "<uuid:3>",
+        "basePriceMinor": 900,
+        "maximumRetailPriceMinor": 1400,
+        "currency": "GHS",
+        "effectiveFrom": "<time>",
+        "effectiveTo": "<time>",
+        "reason": "Volume seller",
+        "createdAt": "<time>",
+        "updatedAt": "<time>"
+      },
+      "clampedPriceCount": 0
+    }
+  },
+  "close an override twice": {
+    "route": "POST /v1/admin/agents/:agentId/pricing-overrides/:overrideId/close",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Pricing override is already inactive",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "agent prices after the override": {
+    "route": "GET /v1/agent-auth/prices",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "product": {
+          "id": "<uuid:1>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+          "status": "ACTIVE"
+        },
+        "pricing": {
+          "currency": "GHS",
+          "basePriceMinor": 1000,
+          "maximumRetailPriceMinor": 2000,
+          "retailPriceMinor": 1400,
+          "profitMinor": 400,
+          "source": "DEFAULT"
+        }
+      }
+    ]
+  },
+  "schedule a price": {
+    "route": "POST /v1/admin/products/:productId/pricing-policies",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "policy": {
+        "id": "<uuid:1>",
+        "productId": "<uuid:2>",
+        "basePriceMinor": 1600,
+        "maximumRetailPriceMinor": 2500,
+        "currency": "GHS",
+        "effectiveFrom": "<time>",
+        "effectiveTo": null,
+        "reason": "Vendor increase",
+        "createdAt": "<time>",
+        "updatedAt": "<time>"
+      },
+      "clampedPriceCount": 0,
+      "replayed": false
+    }
+  },
+  "pricing with a scheduled change": {
+    "route": "GET /v1/admin/products/pricing",
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "ACTIVE",
+          "policy": null
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "ACTIVE",
+          "policy": {
+            "id": "<uuid:3>",
+            "productId": "<uuid:2>",
+            "basePriceMinor": 1000,
+            "maximumRetailPriceMinor": 2000,
+            "currency": "GHS",
+            "effectiveFrom": "<time>",
+            "effectiveTo": "<time>",
+            "reason": "Launch price",
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        },
+        {
+          "id": "<uuid:4>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "UNAVAILABLE",
+          "policy": null
+        }
+      ],
+      "agents": [
+        {
+          "id": "<uuid:5>",
+          "name": "Contract Agent",
+          "phoneMask": "+233 •• ••• 0037",
+          "status": "ACTIVE",
+          "webSalesId": "<sales-id:1>",
+          "overrideCount": 0
+        }
+      ],
+      "viewerRole": "ADMINISTRATOR"
+    }
+  },
+  "agent prices after a scheduled increase": {
+    "route": "GET /v1/agent-auth/prices",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "product": {
+          "id": "<uuid:1>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+          "status": "ACTIVE"
+        },
+        "pricing": {
+          "currency": "GHS",
+          "basePriceMinor": 1600,
+          "maximumRetailPriceMinor": 2500,
+          "retailPriceMinor": 1600,
+          "profitMinor": 0,
+          "source": "DEFAULT"
+        }
+      }
+    ]
+  }
+}

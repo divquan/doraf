@@ -1,0 +1,449 @@
+{
+  "bootstrap": {
+    "userId": "<uuid:1>",
+    "role": "ADMINISTRATOR",
+    "enrollmentToken": "<token:1>",
+    "enrollmentExpiresAt": "<time>"
+  },
+  "registration options with a wrong token": {
+    "route": "POST /v1/internal-auth/passkeys/registration/options",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Enrollment is unavailable",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "registration options with a malformed body": {
+    "route": "POST /v1/internal-auth/passkeys/registration/options",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "enrollmentToken must match /^[A-Za-z0-9_-]{43}$/ regular expression",
+        "enrollmentToken must be a string",
+        "credentialName must not be blank",
+        "credentialName must be longer than or equal to 1 characters",
+        "credentialName must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "registration options": {
+    "route": "POST /v1/internal-auth/passkeys/registration/options",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ceremonyId": "<uuid:1>",
+      "options": {
+        "challenge": "<token:1>",
+        "rp": {
+          "name": "Contract suite",
+          "id": "admin.contract.test"
+        },
+        "user": {
+          "id": "<handle:1>",
+          "name": "internal-<uuid:2>",
+          "displayName": "First Admin"
+        },
+        "pubKeyCredParams": [
+          {
+            "alg": -8,
+            "type": "public-key"
+          },
+          {
+            "alg": -7,
+            "type": "public-key"
+          },
+          {
+            "alg": -257,
+            "type": "public-key"
+          }
+        ],
+        "timeout": 300000,
+        "attestation": "none",
+        "excludeCredentials": [],
+        "authenticatorSelection": {
+          "residentKey": "required",
+          "userVerification": "required",
+          "requireResidentKey": true
+        },
+        "extensions": {
+          "credProps": true
+        },
+        "hints": []
+      }
+    }
+  },
+  "registration from another origin": {
+    "route": "POST /v1/internal-auth/passkeys/registration/verify",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Passkey registration could not be verified",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "registration for an unknown ceremony": {
+    "route": "POST /v1/internal-auth/passkeys/registration/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Enrollment is unavailable",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "registration": {
+    "route": "POST /v1/internal-auth/passkeys/registration/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "registered": true
+    }
+  },
+  "registration options with a used token": {
+    "route": "POST /v1/internal-auth/passkeys/registration/options",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Enrollment is unavailable",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "authentication options": {
+    "route": "POST /v1/internal-auth/passkeys/authentication/options",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ceremonyId": "<uuid:1>",
+      "options": {
+        "rpId": "admin.contract.test",
+        "challenge": "<token:1>",
+        "timeout": 300000,
+        "userVerification": "required"
+      }
+    }
+  },
+  "authentication": {
+    "route": "POST /v1/internal-auth/passkeys/authentication/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "token": "<token:1>",
+      "expiresAt": "<time>",
+      "user": {
+        "id": "<uuid:1>",
+        "displayName": "First Admin",
+        "role": "ADMINISTRATOR"
+      }
+    }
+  },
+  "authentication replayed": {
+    "route": "POST /v1/internal-auth/passkeys/authentication/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication failed",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "authentication with an unknown passkey": {
+    "route": "POST /v1/internal-auth/passkeys/authentication/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication failed",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "authentication with a malformed body": {
+    "route": "POST /v1/internal-auth/passkeys/authentication/verify",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "ceremonyId must be a UUID",
+        "response must be an object"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "session": {
+    "route": "GET /v1/internal-auth/session",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operator": {
+        "id": "<uuid:1>",
+        "displayName": "First Admin",
+        "role": "ADMINISTRATOR"
+      }
+    }
+  },
+  "session without a token": {
+    "route": "GET /v1/internal-auth/session",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "session with a wrong token": {
+    "route": "GET /v1/internal-auth/session",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "sign out": {
+    "route": "POST /v1/internal-auth/logout",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "loggedOut": true
+    }
+  },
+  "session after sign out": {
+    "route": "GET /v1/internal-auth/session",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "sign out without a token": {
+    "route": "POST /v1/internal-auth/logout",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "session after its limit": {
+    "route": "GET /v1/internal-auth/session",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "create a user": {
+    "route": "POST /v1/admin/internal-users",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "userId": "<uuid:1>",
+      "enrollmentToken": "<token:1>",
+      "enrollmentExpiresAt": "<time>"
+    }
+  },
+  "create a user with a bad role": {
+    "route": "POST /v1/admin/internal-users",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "role must be one of the following values: SUPPORT, ADMINISTRATOR"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "create a user without a session": {
+    "route": "POST /v1/admin/internal-users",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "reissue an enrollment token": {
+    "route": "POST /v1/admin/internal-users/:userId/enrollment-tokens",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "enrollmentToken": "<token:1>",
+      "enrollmentExpiresAt": "<time>"
+    }
+  },
+  "reissue for an unknown user": {
+    "route": "POST /v1/admin/internal-users/:userId/enrollment-tokens",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Internal user is unavailable",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "reissue without a reason": {
+    "route": "POST /v1/admin/internal-users/:userId/enrollment-tokens",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must not be blank",
+        "reason must be longer than or equal to 5 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "the replaced enrollment token": {
+    "route": "POST /v1/internal-auth/passkeys/registration/options",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Enrollment is unavailable",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "session for support": {
+    "route": "GET /v1/internal-auth/session",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operator": {
+        "id": "<uuid:1>",
+        "displayName": "Support Person",
+        "role": "SUPPORT"
+      }
+    }
+  },
+  "create a user as support": {
+    "route": "POST /v1/admin/internal-users",
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient role",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "audit trail": [
+    {
+      "action": "INTERNAL_PASSKEY_REGISTERED",
+      "entity_type": "INTERNAL_CREDENTIAL",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Registered passkey: Office key"
+    },
+    {
+      "action": "INTERNAL_USER_INVITED",
+      "entity_type": "INTERNAL_USER",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "New colleague"
+    },
+    {
+      "action": "INTERNAL_PASSKEY_ENROLLMENT_ISSUED",
+      "entity_type": "INTERNAL_USER",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Lost the first"
+    },
+    {
+      "action": "INTERNAL_PASSKEY_REGISTERED",
+      "entity_type": "INTERNAL_CREDENTIAL",
+      "actor_role": "SUPPORT",
+      "reason": "Registered passkey: Contract key"
+    }
+  ]
+}

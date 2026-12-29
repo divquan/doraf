@@ -2,8 +2,8 @@
 
 ## Status
 
-- **State**: Phases 0 and 1 in progress. ADR-0016 is awaiting acceptance. No
-  application code has changed.
+- **State**: Phase 1 done (2026-12-29). Phase 0 waits for the product owner to
+  accept ADR-0016. No application code has changed.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -50,12 +50,13 @@ Most of today's image is a 1.23 GB `node_modules` holding every workspace's
 dependencies, including the web apps' and development tools. At runtime the
 largest single dependency is the Cloud Tasks client, which this plan removes.
 
-## Problems found while measuring
+## Problems found
 
-The rewrite must fix these, not port them. Items marked **reproduced** were
-observed running; the others come from reading the code.
+The rewrite must fix these, not port them. All were observed running. Except for
+problem 6, each has an expected-failure test in
+[`packages/api-contract`](../packages/api-contract/README.md).
 
-1. **Simultaneous checkouts fail (reproduced).** With 60 vouchers in stock:
+1. **Simultaneous checkouts fail.** With 60 vouchers in stock:
 
    | Checkouts at once | Failed today | Failed with read-committed |
    | ---: | ---: | ---: |
@@ -69,7 +70,7 @@ observed running; the others come from reading the code.
    (`apps/api/src/orders/orders.service.ts:811`). Buyers would see a 500. The
    existing row locks already prevent double allocation: read-committed gave
    185 successes out of 185 and no voucher reserved twice.
-2. **All buyers share one rate limit (reproduced).** The limiter keys on IP,
+2. **All buyers share one rate limit.** The limiter keys on IP,
    but every call arrives from a web app's server and none of them forwards the
    buyer's address. Requests for different agents started getting `429` after
    ten in a minute.
@@ -79,21 +80,48 @@ observed running; the others come from reading the code.
    another pass is running returns immediately
    (`cloud-tasks-outbox.dispatcher.ts:24`), so its event can wait up to 15
    minutes for the repair job.
-5. **Two event types have no consumer.** `REFUND_APPROVAL_REQUIRED` and
-   `PAID_ORDER_INVENTORY_EXCEPTION` are missing from `OUTBOX_EVENT_TYPES`. They
-   stay `PENDING` forever and will trip the stuck-outbox check.
+5. **Three event types have no consumer.** `REFUND_APPROVAL_REQUIRED`,
+   `PAID_ORDER_INVENTORY_EXCEPTION`, and `AGENT_RETAIL_PRICE_CLAMPED` are missing
+   from `OUTBOX_EVENT_TYPES`. They stay `PENDING` forever and will trip the
+   stuck-outbox check.
 6. **The database tests are mostly broken.** 24 of 66 fail at `bb65502`,
    including every order test. At least 18 of these are test setup errors, not
    product bugs: adding one missing provider made 12 of 13 order tests pass,
    and the thirteenth was problem 1. **Fixed in Phase 1.** The repaired tests
    exposed problem 7.
-7. **An accepted refund can be marked failed (reproduced).** If the outbox claim
+7. **An accepted refund can be marked failed.** If the outbox claim
    is released while a refund is being submitted, Paystack accepts the refund
    but the handler's catch-all then sets it to `FAILED`
    (`apps/api/src/refunds/refund-outbox.handler.ts:125`). Nothing reconciles a
    `FAILED` refund, so the record stays wrong. A duplicate task or an expired
    lease can release the claim. The delivery handler has the same shape and
-   would mark a sent voucher message `UNKNOWN`.
+   marks a sent voucher message `UNKNOWN`.
+8. **Agents never receive withdrawal codes.** The SMS goes to an empty number
+   (`normalized: ''` in `apps/api/src/agent-access/agent-auth.service.ts:94`), so
+   no agent can withdraw in production.
+9. **The refund and exception endpoints return 500.** Listing or approving
+   refunds, and listing or refunding unfulfillable orders, fail as soon as there
+   is one to show, because `BigInt` amounts cannot be turned into JSON. An
+   approval is still saved and sent to Paystack before the error. A second refund
+   request for one order also returns 500. The admin app has no screen for either
+   list yet.
+10. **Rate limits are not the declared ones.** Three modules each configure the
+    global limiter and one wins, so every limited route allows 10 requests a
+    minute. The storefront checks an order's status every 5 seconds, or 12 times
+    a minute, so one waiting buyer exceeds it. With problem 2, all buyers share
+    those 10.
+11. **Agents with longer names cannot withdraw.** The account name and masked
+    phone are saved together in a 32-character column
+    (`withdrawal.destination_mask`), so a name over 13 characters returns 500.
+
+Smaller things to settle during the rewrite. The suite records today's behavior
+for each:
+
+- A mistyped Mobile Money number, an unknown network, or a wrong merchant code
+  returns 502 instead of 400.
+- Provider messages reach callers, such as `hubtel http 500 {}`.
+- Storefront image addresses, theme names, and WhatsApp numbers are not checked;
+  `javascript:alert(1)` is accepted as a logo address.
 
 ## Target design
 
@@ -200,6 +228,8 @@ One process makes in-memory limits correct.
   header only when the secret matches. This is a small change in each app's API
   helper.
 - Limit OTP requests by phone number as well as IP (fixes problems 2 and 3).
+- Declare each route's limit in one table, tested against the running API (fixes
+  problem 10).
 
 ### Bounded memory
 
@@ -250,6 +280,10 @@ Write ADR-0016. Update the affected architecture docs and the plan index.
 
 **Gate**: the suite passes on the current API, except for the known problems
 listed above, which are marked as expected failures.
+
+**Passed on 2026-12-29.** The repaired database suite passes 67 of 67, and the
+contract suite 87 of 87 with all 77 routes covered. Four deliberate breakages of
+the API were each caught.
 
 ### Phase 2: Skeleton
 

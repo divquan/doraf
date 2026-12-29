@@ -1,0 +1,1374 @@
+{
+  "empty summary": {
+    "route": "GET /v1/agent-wallet/summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ledgerBalanceMinor": "0",
+      "activeHoldsMinor": "0",
+      "withdrawableMinor": "0",
+      "currency": "GHS",
+      "isNegative": false,
+      "negativeBalanceMinor": "0"
+    }
+  },
+  "summary without a token": {
+    "route": "GET /v1/agent-wallet/summary",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "empty transactions": {
+    "route": "GET /v1/agent-wallet/transactions",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [],
+      "pagination": {
+        "totalItems": 0,
+        "totalPages": 0,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false
+      }
+    }
+  },
+  "transactions without a token": {
+    "route": "GET /v1/agent-wallet/transactions",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "empty withdrawals": {
+    "route": "GET /v1/agent-wallet/withdrawals",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": []
+  },
+  "withdrawals without a token": {
+    "route": "GET /v1/agent-wallet/withdrawals",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "empty payout-destination": {
+    "route": "GET /v1/agent-wallet/payout-destination",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "payout-destination without a token": {
+    "route": "GET /v1/agent-wallet/payout-destination",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "summary": {
+    "route": "GET /v1/agent-wallet/summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ledgerBalanceMinor": "10000",
+      "activeHoldsMinor": "0",
+      "withdrawableMinor": "10000",
+      "currency": "GHS",
+      "isNegative": false,
+      "negativeBalanceMinor": "0"
+    }
+  },
+  "transactions": {
+    "route": "GET /v1/agent-wallet/transactions",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "type": "SALE_CREDIT",
+          "amountMinor": "5000",
+          "currency": "GHS",
+          "description": "Sale profit credit (Order <order:1>)",
+          "createdAt": "<time>",
+          "orderReference": "Order <order:1>"
+        },
+        {
+          "id": "<uuid:2>",
+          "type": "SALE_CREDIT",
+          "amountMinor": "5000",
+          "currency": "GHS",
+          "description": "Sale profit credit (Order <order:2>)",
+          "createdAt": "<time>",
+          "orderReference": "Order <order:2>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 2,
+        "totalPages": 1,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false
+      }
+    }
+  },
+  "sales summary today": {
+    "route": "GET /v1/agent-auth/sales-summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "today": {
+        "orderCount": 2,
+        "unitsSold": 10,
+        "profitMinor": "10000"
+      },
+      "thisWeek": {
+        "orderCount": 2,
+        "unitsSold": 10,
+        "profitMinor": "10000"
+      },
+      "total": {
+        "orderCount": 2,
+        "unitsSold": 10,
+        "profitMinor": "10000"
+      }
+    }
+  },
+  "withdrawal without a destination": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "A validated Mobile Money payout destination must be set up before requesting a withdrawal",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "validate a destination": {
+    "route": "POST /v1/agent-wallet/payout-destination/validate",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "network": "MTN",
+      "accountNumberMask": "+233 •• ••• 4567",
+      "accountName": "AMA MENSAH"
+    }
+  },
+  "validate an unknown account": {
+    "route": "POST /v1/agent-wallet/payout-destination/validate",
+    "status": 502,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Paystack request failed (422: Could not resolve account name.)",
+      "error": "Bad Gateway",
+      "statusCode": 502
+    }
+  },
+  "validate an unknown network": {
+    "route": "POST /v1/agent-wallet/payout-destination/validate",
+    "status": 502,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Unsupported Mobile Money network",
+      "error": "Bad Gateway",
+      "statusCode": 502
+    }
+  },
+  "save a destination": {
+    "route": "POST /v1/agent-wallet/payout-destination",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "network": "MTN",
+      "accountName": "AMA MENSAH",
+      "phoneMask": "+233 •• ••• 4567"
+    }
+  },
+  "save a bad account number": {
+    "route": "POST /v1/agent-wallet/payout-destination",
+    "status": 502,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Registered Mobile Money number is invalid",
+      "error": "Bad Gateway",
+      "statusCode": 502
+    }
+  },
+  "destination": {
+    "route": "GET /v1/agent-wallet/payout-destination",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "network": "MTN",
+      "accountName": "AMA MENSAH",
+      "phoneMask": "+233 •• ••• 4567",
+      "createdAt": "<time>"
+    }
+  },
+  "bank requests": [
+    "/bank/resolve?account_number=0241234567&bank_code=MTN",
+    {
+      "type": "mobile_money",
+      "name": "AMA MENSAH",
+      "account_number": "0241234567",
+      "bank_code": "MTN",
+      "currency": "GHS"
+    }
+  ],
+  "withdrawal below the minimum": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Withdrawal amount must be between GHS 10.00 and GHS 50,000.00",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "withdrawal above the maximum": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Withdrawal amount must be between GHS 10.00 and GHS 50,000.00",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "withdrawal above the balance": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient withdrawable balance",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "withdrawal of text": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "netAmountMinor must match /^\\d+$/ regular expression"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "withdrawal with a wrong token": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "A fresh withdrawal verification is required",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "withdrawal": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "state": "REQUESTED",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "requestedAt": "<time>"
+    }
+  },
+  "withdrawal with a used token": {
+    "route": "POST /v1/agent-wallet/withdrawals",
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "A fresh withdrawal verification is required",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "summary with a hold": {
+    "route": "GET /v1/agent-wallet/summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ledgerBalanceMinor": "10000",
+      "activeHoldsMinor": "1100",
+      "withdrawableMinor": "8900",
+      "currency": "GHS",
+      "isNegative": false,
+      "negativeBalanceMinor": "0"
+    }
+  },
+  "admin withdrawals": {
+    "route": "GET /v1/admin/withdrawals",
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "id": "<uuid:1>",
+        "state": "REQUESTED",
+        "payoutMethod": "PAYSTACK",
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decisionReason": null,
+        "manualPaidAt": null,
+        "manualReference": null,
+        "agent": {
+          "id": "<uuid:2>",
+          "name": "Contract Agent",
+          "phoneMask": "+233 •• ••• 0037",
+          "status": "ACTIVE"
+        },
+        "manualPaidByName": null,
+        "transferStatus": null,
+        "transferUpdatedAt": null
+      }
+    ]
+  },
+  "admin withdrawals without a session": {
+    "route": "GET /v1/admin/withdrawals",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "reject without a reason": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/reject",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must be longer than or equal to 3 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "reject": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/reject",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "agentId": "<uuid:2>",
+      "walletAccountId": "<uuid:3>",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "currency": "GHS",
+      "state": "REJECTED",
+      "payoutMethod": "PAYSTACK",
+      "approvedById": "<uuid:4>",
+      "manualPaidById": null,
+      "manualPaidAt": null,
+      "manualReference": null,
+      "decisionReason": "Wrong account",
+      "requestedAt": "<time>",
+      "decidedAt": "<time>",
+      "createdAt": "<time>",
+      "updatedAt": "<time>"
+    }
+  },
+  "reject twice": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/reject",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Withdrawal is no longer awaiting a decision",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "wallet after a rejection": {
+    "ledgerBalanceMinor": "10000",
+    "activeHoldsMinor": "0",
+    "withdrawableMinor": "10000",
+    "currency": "GHS",
+    "isNegative": false,
+    "negativeBalanceMinor": "0"
+  },
+  "verify before a transfer": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/verify-transfer",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Transfer has not been submitted",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "approve without a reason": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/approve",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must be longer than or equal to 3 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "approve": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/approve",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "agentId": "<uuid:2>",
+      "walletAccountId": "<uuid:3>",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "currency": "GHS",
+      "state": "APPROVED",
+      "payoutMethod": "PAYSTACK",
+      "approvedById": "<uuid:4>",
+      "manualPaidById": null,
+      "manualPaidAt": null,
+      "manualReference": null,
+      "decisionReason": "Looks right",
+      "requestedAt": "<time>",
+      "decidedAt": "<time>",
+      "createdAt": "<time>",
+      "updatedAt": "<time>"
+    }
+  },
+  "approve twice": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/approve",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Withdrawal is no longer awaiting a decision",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "transfer request": {
+    "source": "balance",
+    "amount": "1000",
+    "reference": "<transfer:1>",
+    "recipient": "<recipient:1>",
+    "reason": "Dashchecker withdrawal <uuid:1>",
+    "currency": "GHS"
+  },
+  "withdrawal while pending": {
+    "id": "<uuid:1>",
+    "state": "PENDING",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Looks right",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "pending",
+    "transferUpdatedAt": "<time>"
+  },
+  "verify a pending transfer": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/verify-transfer",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "reference": "<transfer:1>",
+      "status": "pending",
+      "transferCode": "<transfer-code:1>",
+      "amountMinor": "1000",
+      "currency": "GHS"
+    }
+  },
+  "transfer webhook": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accepted": true
+    }
+  },
+  "transfer webhook repeated": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accepted": true
+    }
+  },
+  "withdrawal when paid": {
+    "id": "<uuid:1>",
+    "state": "SUCCESS",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Looks right",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "success",
+    "transferUpdatedAt": "<time>"
+  },
+  "wallet after a payout": {
+    "ledgerBalanceMinor": "8900",
+    "activeHoldsMinor": "0",
+    "withdrawableMinor": "8900",
+    "currency": "GHS",
+    "isNegative": false,
+    "negativeBalanceMinor": "0"
+  },
+  "withdrawal when reversed": {
+    "id": "<uuid:1>",
+    "state": "REVERSED",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Paystack returned the transferred funds",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "reversed",
+    "transferUpdatedAt": "<time>"
+  },
+  "wallet after a reversal": {
+    "ledgerBalanceMinor": "9900",
+    "activeHoldsMinor": "0",
+    "withdrawableMinor": "9900",
+    "currency": "GHS",
+    "isNegative": false,
+    "negativeBalanceMinor": "0"
+  },
+  "transfer webhook with a bad signature": {
+    "route": "POST /v1/payments/paystack/webhook",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Invalid Paystack signature",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "withdrawal awaiting a merchant code": {
+    "id": "<uuid:1>",
+    "state": "AWAITING_MERCHANT_OTP",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Looks right",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "otp",
+    "transferUpdatedAt": "<time>"
+  },
+  "finalize with a malformed code": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/finalize-transfer",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "otp must match /^\\d{6}$/ regular expression"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "finalize with a wrong code": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/finalize-transfer",
+    "status": 502,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Paystack request failed (400: OTP is invalid)",
+      "error": "Bad Gateway",
+      "statusCode": 502
+    }
+  },
+  "finalize": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/finalize-transfer",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "reference": "<transfer:1>",
+      "status": "success",
+      "transferCode": "<transfer-code:1>",
+      "amountMinor": "1000",
+      "currency": "GHS"
+    }
+  },
+  "finalize twice": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/finalize-transfer",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Transfer is not awaiting merchant OTP",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "withdrawal after the merchant code": {
+    "id": "<uuid:1>",
+    "state": "SUCCESS",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Looks right",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "success",
+    "transferUpdatedAt": "<time>"
+  },
+  "approve for manual payout": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/approve",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "agentId": "<uuid:2>",
+      "walletAccountId": "<uuid:3>",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "currency": "GHS",
+      "state": "AWAITING_MANUAL_PAYMENT",
+      "payoutMethod": "MANUAL",
+      "approvedById": "<uuid:4>",
+      "manualPaidById": null,
+      "manualPaidAt": null,
+      "manualReference": null,
+      "decisionReason": "Pay by hand",
+      "requestedAt": "<time>",
+      "decidedAt": "<time>",
+      "createdAt": "<time>",
+      "updatedAt": "<time>"
+    }
+  },
+  "mark paid with another amount": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/mark-paid",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Confirmed amount does not match the approved payout",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "mark paid without a reference": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/mark-paid",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "Transaction reference must contain a non-whitespace character",
+        "reference must be longer than or equal to 3 characters",
+        "reference must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "mark paid": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/mark-paid",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "agentId": "<uuid:2>",
+      "walletAccountId": "<uuid:3>",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "currency": "GHS",
+      "state": "SUCCESS",
+      "payoutMethod": "MANUAL",
+      "approvedById": "<uuid:4>",
+      "manualPaidById": "<uuid:4>",
+      "manualPaidAt": "<time>",
+      "manualReference": "MOMO-0001",
+      "decisionReason": "Pay by hand",
+      "requestedAt": "<time>",
+      "decidedAt": "<time>",
+      "createdAt": "<time>",
+      "updatedAt": "<time>"
+    }
+  },
+  "mark paid twice": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/mark-paid",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "agentId": "<uuid:2>",
+      "walletAccountId": "<uuid:3>",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "currency": "GHS",
+      "state": "SUCCESS",
+      "payoutMethod": "MANUAL",
+      "approvedById": "<uuid:4>",
+      "manualPaidById": "<uuid:4>",
+      "manualPaidAt": "<time>",
+      "manualReference": "MOMO-0001",
+      "decisionReason": "Pay by hand",
+      "requestedAt": "<time>",
+      "decidedAt": "<time>",
+      "createdAt": "<time>",
+      "updatedAt": "<time>",
+      "hold": {
+        "id": "<uuid:5>",
+        "state": "CONSUMED"
+      }
+    }
+  },
+  "mark paid with a used reference": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/mark-paid",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This manual payout reference has already been recorded",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "cancel": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/cancel",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "agentId": "<uuid:2>",
+      "walletAccountId": "<uuid:3>",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "currency": "GHS",
+      "state": "CANCELLED",
+      "payoutMethod": "MANUAL",
+      "approvedById": "<uuid:4>",
+      "manualPaidById": null,
+      "manualPaidAt": null,
+      "manualReference": null,
+      "decisionReason": "Not sent",
+      "requestedAt": "<time>",
+      "decidedAt": "<time>",
+      "createdAt": "<time>",
+      "updatedAt": "<time>"
+    }
+  },
+  "cancel twice": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/cancel",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "agentId": "<uuid:2>",
+      "walletAccountId": "<uuid:3>",
+      "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+      "network": "MTN",
+      "netAmountMinor": "1000",
+      "feeAmountMinor": "100",
+      "holdAmountMinor": "1100",
+      "currency": "GHS",
+      "state": "CANCELLED",
+      "payoutMethod": "MANUAL",
+      "approvedById": "<uuid:4>",
+      "manualPaidById": null,
+      "manualPaidAt": null,
+      "manualReference": null,
+      "decisionReason": "Not sent",
+      "requestedAt": "<time>",
+      "decidedAt": "<time>",
+      "createdAt": "<time>",
+      "updatedAt": "<time>",
+      "hold": {
+        "id": "<uuid:5>",
+        "state": "RELEASED"
+      }
+    }
+  },
+  "cancel a paid withdrawal": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/cancel",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Withdrawal is not awaiting a manual payout",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "cancel nothing": {
+    "route": "POST /v1/admin/withdrawals/:withdrawalId/cancel",
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Withdrawal was not found",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "wallet after manual payouts": {
+    "ledgerBalanceMinor": "7700",
+    "activeHoldsMinor": "0",
+    "withdrawableMinor": "7700",
+    "currency": "GHS",
+    "isNegative": false,
+    "negativeBalanceMinor": "0"
+  },
+  "withdrawal when refused": {
+    "id": "<uuid:1>",
+    "state": "FAILED",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Paystack could not complete the transfer",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "failed",
+    "transferUpdatedAt": "<time>"
+  },
+  "wallet after a refused transfer": {
+    "ledgerBalanceMinor": "7700",
+    "activeHoldsMinor": "0",
+    "withdrawableMinor": "7700",
+    "currency": "GHS",
+    "isNegative": false,
+    "negativeBalanceMinor": "0"
+  },
+  "withdrawal when uncertain": {
+    "id": "<uuid:1>",
+    "state": "PENDING",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Looks right",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "unknown",
+    "transferUpdatedAt": "<time>"
+  },
+  "withdrawal after looking it up": {
+    "id": "<uuid:1>",
+    "state": "SUCCESS",
+    "payoutMethod": "PAYSTACK",
+    "netAmountMinor": "1000",
+    "feeAmountMinor": "100",
+    "holdAmountMinor": "1100",
+    "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+    "network": "MTN",
+    "requestedAt": "<time>",
+    "decisionReason": "Looks right",
+    "manualPaidAt": null,
+    "manualReference": null,
+    "agent": {
+      "id": "<uuid:2>",
+      "name": "Contract Agent",
+      "phoneMask": "+233 •• ••• 0037",
+      "status": "ACTIVE"
+    },
+    "manualPaidByName": null,
+    "transferStatus": "success",
+    "transferUpdatedAt": "<time>"
+  },
+  "agent withdrawals": {
+    "route": "GET /v1/agent-wallet/withdrawals",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "id": "<uuid:1>",
+        "state": "REQUESTED",
+        "payoutMethod": "PAYSTACK",
+        "manualReference": null,
+        "netAmountMinor": "6500",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "6600",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": null,
+        "decisionReason": null
+      },
+      {
+        "id": "<uuid:2>",
+        "state": "SUCCESS",
+        "payoutMethod": "PAYSTACK",
+        "manualReference": null,
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": "<time>",
+        "decisionReason": "Looks right"
+      },
+      {
+        "id": "<uuid:3>",
+        "state": "FAILED",
+        "payoutMethod": "PAYSTACK",
+        "manualReference": null,
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": "<time>",
+        "decisionReason": "Paystack could not complete the transfer"
+      },
+      {
+        "id": "<uuid:4>",
+        "state": "CANCELLED",
+        "payoutMethod": "MANUAL",
+        "manualReference": null,
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": "<time>",
+        "decisionReason": "Not sent"
+      },
+      {
+        "id": "<uuid:5>",
+        "state": "SUCCESS",
+        "payoutMethod": "MANUAL",
+        "manualReference": "MOMO-0001",
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": "<time>",
+        "decisionReason": "Pay by hand"
+      },
+      {
+        "id": "<uuid:6>",
+        "state": "SUCCESS",
+        "payoutMethod": "PAYSTACK",
+        "manualReference": null,
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": "<time>",
+        "decisionReason": "Looks right"
+      },
+      {
+        "id": "<uuid:7>",
+        "state": "REVERSED",
+        "payoutMethod": "PAYSTACK",
+        "manualReference": null,
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": "<time>",
+        "decisionReason": "Paystack returned the transferred funds"
+      },
+      {
+        "id": "<uuid:8>",
+        "state": "REJECTED",
+        "payoutMethod": "PAYSTACK",
+        "manualReference": null,
+        "netAmountMinor": "1000",
+        "feeAmountMinor": "100",
+        "holdAmountMinor": "1100",
+        "destinationMask": "AMA MENSAH (+233 •• ••• 4567)",
+        "network": "MTN",
+        "requestedAt": "<time>",
+        "decidedAt": "<time>",
+        "decisionReason": "Wrong account"
+      }
+    ]
+  },
+  "all transactions": {
+    "route": "GET /v1/agent-wallet/transactions",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "type": "PAYOUT_DEBIT",
+          "amountMinor": "-1000",
+          "currency": "GHS",
+          "description": "Withdrawal payout",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:2>",
+          "type": "PAYOUT_FEE_DEBIT",
+          "amountMinor": "-100",
+          "currency": "GHS",
+          "description": "Withdrawal fee",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:3>",
+          "type": "PAYOUT_DEBIT",
+          "amountMinor": "-1000",
+          "currency": "GHS",
+          "description": "Withdrawal payout",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:4>",
+          "type": "PAYOUT_FEE_DEBIT",
+          "amountMinor": "-100",
+          "currency": "GHS",
+          "description": "Withdrawal fee",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:5>",
+          "type": "PAYOUT_DEBIT",
+          "amountMinor": "-1000",
+          "currency": "GHS",
+          "description": "Withdrawal payout",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:6>",
+          "type": "PAYOUT_FEE_DEBIT",
+          "amountMinor": "-100",
+          "currency": "GHS",
+          "description": "Withdrawal fee",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:7>",
+          "type": "PAYOUT_COMPENSATION_CREDIT",
+          "amountMinor": "1000",
+          "currency": "GHS",
+          "description": "Returned withdrawal funds",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:8>",
+          "type": "PAYOUT_DEBIT",
+          "amountMinor": "-1000",
+          "currency": "GHS",
+          "description": "Withdrawal payout",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:9>",
+          "type": "PAYOUT_FEE_DEBIT",
+          "amountMinor": "-100",
+          "currency": "GHS",
+          "description": "Withdrawal fee",
+          "createdAt": "<time>"
+        },
+        {
+          "id": "<uuid:10>",
+          "type": "SALE_CREDIT",
+          "amountMinor": "5000",
+          "currency": "GHS",
+          "description": "Sale profit credit (Order <order:1>)",
+          "createdAt": "<time>",
+          "orderReference": "Order <order:1>"
+        }
+      ],
+      "pagination": {
+        "totalItems": 11,
+        "totalPages": 2,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": true
+      }
+    }
+  },
+  "withdrawal audit trail": [
+    {
+      "action": "WITHDRAWAL_REJECTED",
+      "reason": "Wrong account"
+    },
+    {
+      "action": "WITHDRAWAL_APPROVED",
+      "reason": "Looks right"
+    },
+    {
+      "action": "WITHDRAWAL_APPROVED",
+      "reason": "Looks right"
+    },
+    {
+      "action": "WITHDRAWAL_APPROVED",
+      "reason": "Pay by hand"
+    },
+    {
+      "action": "WITHDRAWAL_MANUAL_PAID",
+      "reason": "Manual payout confirmed"
+    },
+    {
+      "action": "WITHDRAWAL_APPROVED",
+      "reason": "Pay by hand"
+    },
+    {
+      "action": "WITHDRAWAL_CANCELLED",
+      "reason": "Not sent"
+    },
+    {
+      "action": "WITHDRAWAL_APPROVED",
+      "reason": "Looks right"
+    },
+    {
+      "action": "WITHDRAWAL_APPROVED",
+      "reason": "Looks right"
+    }
+  ]
+}

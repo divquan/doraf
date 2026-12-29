@@ -318,5 +318,14 @@ DIRECT_URL=postgresql://dashchecker_test:dashchecker_test@127.0.0.1:55434/dashch
 TEST_DATABASE_URL=postgresql://dashchecker_test:dashchecker_test@127.0.0.1:55434/dashchecker_test \
   pnpm --filter @dashchecker/api test:database
 
+pnpm --filter @workspace/api-contract test
+
 docker compose -f apps/api/compose.test.yml -p dashchecker-api-test down
 ```
+
+The unit tests read `apps/api/.env`. The end-to-end tests also need the test
+database in `DATABASE_URL` and `NODE_OPTIONS=--experimental-vm-modules`.
+
+The last test command above runs the black-box
+[contract suite](../../packages/api-contract/README.md) against `dist`, so build
+first.
