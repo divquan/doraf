@@ -2,8 +2,7 @@
 
 ## Status
 
-- **State**: Phases 0 to 2 done (2026-12-29). Phase 3 is built and waits for a
-  passkey test on a real device.
+- **State**: Phases 0 to 3 done (2026-12-29). Phase 4 is next.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -321,7 +320,8 @@ body size limits, and rate limits.
 **Gate**: contract tests pass, and passkey enrollment and login work on a real
 device.
 
-**Built on 2026-12-29; the real-device test is left.** The Go service passes
+**Passed on 2026-12-29.** The product owner confirmed passkey enrollment and
+login on a real device. The Go service passes
 the five contract files for these routes. Passkey enrollment and login, and
 agent registration, also work through the real web apps with a browser's virtual
 passkey. The image grew to 14.9 MB (6.2 MB compressed), idle memory to 14 MB,

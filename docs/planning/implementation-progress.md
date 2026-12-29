@@ -83,8 +83,8 @@ endpoints fail; see the problem list in
 [Plan 005](../../plans/005-rewrite-api-in-go.md). Phase 2 is also done:
 `apps/api-go` has the configuration, schema, image, and budget checks that the
 later phases build on, and Phase 3 added sign-in, agent onboarding,
-storefront details, pricing, and order lists. Phase 3 still needs a passkey test
-on a real device. Plan 004 provisioning is on hold.
+storefront details, pricing, and order lists. The product owner
+confirmed passkeys on a real device. Plan 004 provisioning is on hold.
 
 ## Capability status
 
