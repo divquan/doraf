@@ -1,6 +1,6 @@
 import "server-only"
 
-import { cookies } from "next/headers"
+import { cookies, headers as requestHeaders } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 
 const sessionCookieName = "dashchecker_internal_session"
@@ -12,6 +12,22 @@ function apiBaseUrl() {
   )
 }
 
+/**
+ * Tells the API who is using this app, so that its rate limits count each
+ * person and not the whole app. The last address is the one our own proxy or
+ * host added; anything before it can be made up by the browser.
+ */
+async function callerHeaders(): Promise<Record<string, string>> {
+  const secret = process.env.DASHCHECKER_WEB_APP_SECRET
+  const forwarded = (await requestHeaders()).get("x-forwarded-for")
+  const address = forwarded?.split(",").at(-1)?.trim()
+  if (!secret || !address) return {}
+  return {
+    "x-dashchecker-caller-address": address,
+    "x-dashchecker-web-app-secret": secret,
+  }
+}
+
 export async function apiRequest(
   path: string,
   init: RequestInit = {},
@@ -20,6 +36,9 @@ export async function apiRequest(
   const headers = new Headers(init.headers)
   headers.set("content-type", "application/json")
   headers.set("cache-control", "no-store")
+  for (const [name, value] of Object.entries(await callerHeaders())) {
+    headers.set(name, value)
+  }
 
   if (withSession) {
     const token = (await cookies()).get(sessionCookieName)?.value

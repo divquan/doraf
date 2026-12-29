@@ -1,326 +1,4 @@
 {
-  "preview": {
-    "route": "POST /v1/admin/inventory/imports/preview",
-    "status": 201,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "valid": true,
-      "sourceRowCount": 2,
-      "acceptedRowCount": 2,
-      "errors": []
-    }
-  },
-  "preview with bad rows": {
-    "route": "POST /v1/admin/inventory/imports/preview",
-    "status": 201,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "valid": false,
-      "sourceRowCount": 4,
-      "acceptedRowCount": 1,
-      "errors": [
-        {
-          "rowNumber": 3,
-          "field": "serial_number",
-          "code": "DUPLICATE_SERIAL_IN_FILE",
-          "message": "Serial number duplicates row 2."
-        },
-        {
-          "rowNumber": 4,
-          "field": "pin",
-          "code": "DUPLICATE_PIN_IN_FILE",
-          "message": "PIN duplicates row 2."
-        },
-        {
-          "rowNumber": 5,
-          "field": "pin",
-          "code": "INVALID_PIN",
-          "message": "PIN must contain exactly 12 digits."
-        },
-        {
-          "rowNumber": 5,
-          "field": "serial_number",
-          "code": "MISSING_SERIAL",
-          "message": "Serial number is required."
-        }
-      ]
-    }
-  },
-  "preview with no rows": {
-    "route": "POST /v1/admin/inventory/imports/preview",
-    "status": 400,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": [
-        "entries must contain at least 1 elements"
-      ],
-      "error": "Bad Request",
-      "statusCode": 400
-    }
-  },
-  "preview without a session": {
-    "route": "POST /v1/admin/inventory/imports/preview",
-    "status": 401,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Authentication required",
-      "error": "Unauthorized",
-      "statusCode": 401
-    }
-  },
-  "import": {
-    "route": "POST /v1/admin/inventory/imports",
-    "status": 201,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "batchId": "<uuid:1>",
-      "importedVoucherCount": 2
-    }
-  },
-  "import the same vouchers again": {
-    "route": "POST /v1/admin/inventory/imports",
-    "status": 400,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "code": "INVENTORY_IMPORT_INVALID",
-      "message": "Inventory entries failed validation",
-      "errors": [
-        {
-          "rowNumber": 2,
-          "field": "pin",
-          "code": "PIN_ALREADY_EXISTS",
-          "message": "PIN already exists in inventory."
-        },
-        {
-          "rowNumber": 2,
-          "field": "serial_number",
-          "code": "SERIAL_ALREADY_EXISTS",
-          "message": "Serial number already exists in inventory."
-        },
-        {
-          "rowNumber": 3,
-          "field": "pin",
-          "code": "PIN_ALREADY_EXISTS",
-          "message": "PIN already exists in inventory."
-        },
-        {
-          "rowNumber": 3,
-          "field": "serial_number",
-          "code": "SERIAL_ALREADY_EXISTS",
-          "message": "Serial number already exists in inventory."
-        }
-      ]
-    }
-  },
-  "import for an unknown product": {
-    "route": "POST /v1/admin/inventory/imports",
-    "status": 404,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "code": "INVENTORY_PRODUCT_NOT_FOUND",
-      "message": "Inventory product <uuid:1> was not found"
-    }
-  },
-  "import with a bad date and cost": {
-    "route": "POST /v1/admin/inventory/imports",
-    "status": 400,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": [
-        "acquisitionDate must use YYYY-MM-DD",
-        "acquisitionDate must be a valid ISO 8601 date string",
-        "unitAcquisitionCostMinor must be a non-negative integer string",
-        "unitAcquisitionCostMinor must be shorter than or equal to 18 characters"
-      ],
-      "error": "Bad Request",
-      "statusCode": 400
-    }
-  },
-  "import as support": {
-    "route": "POST /v1/admin/inventory/imports",
-    "status": 403,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Insufficient role",
-      "error": "Forbidden",
-      "statusCode": 403
-    }
-  },
-  "inventory": {
-    "route": "GET /v1/admin/inventory",
-    "status": 200,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "products": [
-        {
-          "id": "<uuid:1>",
-          "code": "BECE",
-          "name": "BECE Checker",
-          "status": "UNAVAILABLE",
-          "counts": {
-            "total": 0,
-            "available": 0,
-            "reserved": 0,
-            "sold": 0,
-            "quarantined": 0,
-            "void": 0,
-            "replaced": 0,
-            "refunded": 0
-          }
-        },
-        {
-          "id": "<uuid:2>",
-          "code": "WASSCE",
-          "name": "WASSCE Checker",
-          "status": "UNAVAILABLE",
-          "counts": {
-            "total": 2,
-            "available": 2,
-            "reserved": 0,
-            "sold": 0,
-            "quarantined": 0,
-            "void": 0,
-            "replaced": 0,
-            "refunded": 0
-          }
-        },
-        {
-          "id": "<uuid:3>",
-          "code": "NOVDEC_PRIVATE",
-          "name": "NOV/DEC Private Checker",
-          "status": "UNAVAILABLE",
-          "counts": {
-            "total": 0,
-            "available": 0,
-            "reserved": 0,
-            "sold": 0,
-            "quarantined": 0,
-            "void": 0,
-            "replaced": 0,
-            "refunded": 0
-          }
-        }
-      ],
-      "batches": [
-        {
-          "id": "<uuid:4>",
-          "product": {
-            "id": "<uuid:2>",
-            "code": "WASSCE",
-            "name": "WASSCE Checker"
-          },
-          "vendorName": "First Vendor",
-          "vendorReference": "INV-1",
-          "acquisitionDate": "2026-02-28",
-          "unitAcquisitionCostMinor": 850,
-          "currency": "GHS",
-          "sourceRowCount": 2,
-          "acceptedRowCount": 2,
-          "importedAt": "<time>",
-          "uploader": {
-            "displayName": "Contract Administrator"
-          }
-        }
-      ]
-    }
-  },
-  "inventory without a session": {
-    "route": "GET /v1/admin/inventory",
-    "status": 401,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Authentication required",
-      "error": "Unauthorized",
-      "statusCode": 401
-    }
-  },
-  "batch": {
-    "route": "GET /v1/admin/inventory/batches/:batchId",
-    "status": 200,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "id": "<uuid:1>",
-      "product": {
-        "id": "<uuid:2>",
-        "code": "WASSCE",
-        "name": "WASSCE Checker"
-      },
-      "vendorName": "First Vendor",
-      "vendorReference": "INV-1",
-      "acquisitionDate": "2026-02-28",
-      "unitAcquisitionCostMinor": 850,
-      "currency": "GHS",
-      "sourceRowCount": 2,
-      "acceptedRowCount": 2,
-      "importedAt": "<time>",
-      "uploader": {
-        "displayName": "Contract Administrator"
-      },
-      "vouchers": [
-        {
-          "id": "<uuid:3>",
-          "serialMask": "******0001",
-          "pinMask": "********8901",
-          "availability": "AVAILABLE",
-          "disputeDisposition": "NONE",
-          "createdAt": "<time>"
-        },
-        {
-          "id": "<uuid:4>",
-          "serialMask": "******0002",
-          "pinMask": "********8901",
-          "availability": "AVAILABLE",
-          "disputeDisposition": "NONE",
-          "createdAt": "<time>"
-        }
-      ]
-    }
-  },
-  "batch that does not exist": {
-    "route": "GET /v1/admin/inventory/batches/:batchId",
-    "status": 404,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Inventory batch not found",
-      "error": "Not Found",
-      "statusCode": 404
-    }
-  },
-  "inventory events": [
-    {
-      "event_type": "IMPORTED",
-      "count": 2
-    }
-  ],
   "pricing before any policy": {
     "route": "GET /v1/admin/products/pricing",
     "status": 200,
@@ -471,7 +149,7 @@
     },
     "body": {
       "message": [
-        "reason must match /\\S/ regular expression",
+        "reason must not be blank",
         "reason must be longer than or equal to 5 characters",
         "reason must be a string"
       ],
@@ -606,6 +284,18 @@
       "message": "Product not found",
       "error": "Not Found",
       "statusCode": 404
+    }
+  },
+  "a malformed product ID": {
+    "route": "POST /v1/admin/products/:productId/status",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Validation failed (uuid v 4 is expected)",
+      "error": "Bad Request",
+      "statusCode": 400
     }
   },
   "activate a product without a price": {
@@ -929,7 +619,7 @@
     },
     "body": {
       "message": [
-        "reason must match /\\S/ regular expression",
+        "reason must not be blank",
         "reason must be longer than or equal to 5 characters",
         "reason must be a string"
       ],
@@ -1078,7 +768,7 @@
       "viewerRole": "ADMINISTRATOR"
     }
   },
-  "agent prices after a scheduled increase": {
+  "agent prices before a scheduled change": {
     "route": "GET /v1/agent-auth/prices",
     "status": 200,
     "headers": {
@@ -1096,13 +786,144 @@
         },
         "pricing": {
           "currency": "GHS",
-          "basePriceMinor": 1600,
-          "maximumRetailPriceMinor": 2500,
-          "retailPriceMinor": 1600,
-          "profitMinor": 0,
+          "basePriceMinor": 1000,
+          "maximumRetailPriceMinor": 2000,
+          "retailPriceMinor": 1400,
+          "profitMinor": 400,
           "source": "DEFAULT"
         }
       }
     ]
-  }
+  },
+  "audit trail": [
+    {
+      "action": "AGENT_PRICING_OVERRIDE_CLOSED",
+      "entity_type": "AGENT_PRICING_OVERRIDE",
+      "reason": "Ended",
+      "safe_metadata": {
+        "agentId": "<uuid:1>",
+        "productId": "<uuid:2>"
+      }
+    },
+    {
+      "action": "AGENT_PRICING_OVERRIDE_CREATED",
+      "entity_type": "AGENT_PRICING_OVERRIDE",
+      "reason": "Volume seller",
+      "safe_metadata": {
+        "agentId": "<uuid:1>",
+        "productId": "<uuid:2>"
+      }
+    },
+    {
+      "action": "AGENT_RETAIL_PRICE_CLAMPED",
+      "entity_type": "AGENT_PRODUCT_PRICE",
+      "reason": "Volume seller",
+      "safe_metadata": {
+        "effectiveBasePriceMinor": 900,
+        "previousRetailPriceMinor": 1500,
+        "resultingRetailPriceMinor": 1400,
+        "effectiveMaximumRetailPriceMinor": 1400
+      }
+    },
+    {
+      "action": "PRODUCT_MADE_AVAILABLE",
+      "entity_type": "PRODUCT",
+      "reason": "Ready",
+      "safe_metadata": {
+        "previousStatus": "UNAVAILABLE",
+        "resultingStatus": "ACTIVE"
+      }
+    },
+    {
+      "action": "PRODUCT_MADE_AVAILABLE",
+      "entity_type": "PRODUCT",
+      "reason": "Too early",
+      "safe_metadata": {
+        "previousStatus": "UNAVAILABLE",
+        "resultingStatus": "ACTIVE"
+      }
+    },
+    {
+      "action": "PRODUCT_PRICING_POLICY_CREATED",
+      "entity_type": "PRODUCT_PRICING_POLICY",
+      "reason": "Launch price",
+      "safe_metadata": {
+        "productId": "<uuid:2>",
+        "basePriceMinor": 1000,
+        "maximumRetailPriceMinor": 2000
+      }
+    },
+    {
+      "action": "PRODUCT_PRICING_POLICY_CREATED",
+      "entity_type": "PRODUCT_PRICING_POLICY",
+      "reason": "Vendor increase",
+      "safe_metadata": {
+        "productId": "<uuid:2>",
+        "basePriceMinor": 1600,
+        "maximumRetailPriceMinor": 2500
+      }
+    }
+  ],
+  "events": [
+    {
+      "event_type": "AGENT_PRICING_OVERRIDE_CLOSED",
+      "aggregate_type": "AGENT_PRICING_OVERRIDE",
+      "aggregate_version": 1,
+      "payload": {
+        "agentId": "<uuid:1>",
+        "productId": "<uuid:2>"
+      }
+    },
+    {
+      "event_type": "AGENT_PRICING_OVERRIDE_CREATED",
+      "aggregate_type": "AGENT_PRICING_OVERRIDE",
+      "aggregate_version": 1,
+      "payload": {
+        "agentId": "<uuid:1>",
+        "productId": "<uuid:2>"
+      }
+    },
+    {
+      "event_type": "AGENT_RETAIL_PRICE_CLAMPED",
+      "aggregate_type": "AGENT_PRODUCT_PRICE",
+      "aggregate_version": 2,
+      "payload": {
+        "agentId": "<uuid:1>",
+        "productId": "<uuid:2>"
+      }
+    },
+    {
+      "event_type": "AGENT_RETAIL_PRICE_SET",
+      "aggregate_type": "AGENT_PRODUCT_PRICE",
+      "aggregate_version": 1,
+      "payload": {
+        "agentId": "<uuid:1>",
+        "productId": "<uuid:2>"
+      }
+    },
+    {
+      "event_type": "PRODUCT_PRICING_POLICY_ACTIVATION_DUE",
+      "aggregate_type": "PRODUCT_PRICING_POLICY",
+      "aggregate_version": 1,
+      "payload": {
+        "policyId": "<uuid:3>"
+      }
+    },
+    {
+      "event_type": "PRODUCT_PRICING_POLICY_CREATED",
+      "aggregate_type": "PRODUCT_PRICING_POLICY",
+      "aggregate_version": 1,
+      "payload": {
+        "policyId": "<uuid:4>"
+      }
+    },
+    {
+      "event_type": "PRODUCT_PRICING_POLICY_CREATED",
+      "aggregate_type": "PRODUCT_PRICING_POLICY",
+      "aggregate_version": 1,
+      "payload": {
+        "policyId": "<uuid:3>"
+      }
+    }
+  ]
 }

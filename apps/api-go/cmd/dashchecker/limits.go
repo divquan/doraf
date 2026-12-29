@@ -1,0 +1,28 @@
+package main
+
+import (
+	"time"
+
+	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
+)
+
+func perMinute(count int) httpx.Limit { return httpx.Limit{Count: count, Every: time.Minute} }
+
+// limits is every route that one caller may use only so often, whether they
+// call directly or through a web app.
+var limits = map[string]httpx.Limit{
+	"POST /v1/internal-auth/passkeys/registration/options":   perMinute(5),
+	"POST /v1/internal-auth/passkeys/registration/verify":    perMinute(10),
+	"POST /v1/internal-auth/passkeys/authentication/options": perMinute(10),
+	"POST /v1/internal-auth/passkeys/authentication/verify":  perMinute(10),
+	"GET /v1/internal-auth/session":                          perMinute(20),
+
+	// Agents also have a limit for each phone number, in internal/agents.
+	"POST /v1/agent-auth/registration/otp":      perMinute(10),
+	"POST /v1/agent-auth/registration/verify":   perMinute(10),
+	"POST /v1/agent-auth/registration/complete": perMinute(10),
+	"POST /v1/agent-auth/login/otp":             perMinute(10),
+	"POST /v1/agent-auth/login/verify":          perMinute(10),
+	"POST /v1/agent-auth/withdrawals/otp":       perMinute(10),
+	"POST /v1/agent-auth/withdrawals/verify":    perMinute(10),
+}

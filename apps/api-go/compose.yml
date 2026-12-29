@@ -8,6 +8,7 @@ services:
     environment:
       DATABASE_URL_FILE: /run/secrets/database-url
       DASHCHECKER_CRYPTO_KEYS_JSON_FILE: /run/secrets/crypto-keys.json
+      DASHCHECKER_WEB_APP_SECRET_FILE: /run/secrets/web-app-secret
       PAYSTACK_SECRET_KEY_FILE: /run/secrets/paystack-secret-key
       HUBTEL_CLIENT_SECRET_FILE: /run/secrets/hubtel-client-secret
       LOOPS_API_KEY_FILE: /run/secrets/loops-api-key

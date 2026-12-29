@@ -95,7 +95,7 @@ export class World {
         `${name}: ${response.route} returned ${response.status}\n${log.join("\n")}`
       )
     }
-    this.expected.match(name, response)
+    this.expected.matchResponse(name, response)
     return response
   }
 

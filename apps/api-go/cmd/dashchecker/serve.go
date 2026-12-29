@@ -12,11 +12,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/acme/autocert"
 
+	"github.com/divquan/doraf/apps/api-go/internal/agents"
 	"github.com/divquan/doraf/apps/api-go/internal/catalog"
+	"github.com/divquan/doraf/apps/api-go/internal/identity"
+	"github.com/divquan/doraf/apps/api-go/internal/orders"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/config"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/db"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/hubtel"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/migrate"
+	"github.com/divquan/doraf/apps/api-go/internal/pricing"
 	"github.com/divquan/doraf/apps/api-go/migrations"
 )
 
@@ -32,11 +37,11 @@ func serve(ctx context.Context, settings config.Config, logger *slog.Logger) err
 	if err := migrate.Check(ctx, database, migrations.Files); err != nil {
 		return err
 	}
-	return listen(ctx, settings, logger, newRouter(database, logger))
+	return listen(ctx, settings, logger, newRouter(database, settings, logger))
 }
 
-func newRouter(database *pgxpool.Pool, logger *slog.Logger) *httpx.Router {
-	router := httpx.NewRouter(logger)
+func newRouter(database *pgxpool.Pool, settings config.Config, logger *slog.Logger) *httpx.Router {
+	router := httpx.NewRouter(logger, limits, string(settings.WebAppSecret))
 	router.Handle("GET /health/live", func(w http.ResponseWriter, _ *http.Request) error {
 		return httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -51,7 +56,13 @@ func newRouter(database *pgxpool.Pool, logger *slog.Logger) *httpx.Router {
 			Dependencies []string `json:"dependencies"`
 		}{"ok", []string{"database"}})
 	})
-	catalog.Routes(router, database)
+	people := identity.New(database, settings.Keys, settings.Internal)
+	people.Routes(router)
+	catalog.Routes(router, database, people)
+	prices := pricing.New(database)
+	prices.Routes(router, people)
+	agents.New(database, people, prices, hubtel.New(settings.Hubtel), logger, settings).Routes(router)
+	orders.New(database).Routes(router, people)
 	return router
 }
 

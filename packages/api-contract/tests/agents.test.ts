@@ -157,14 +157,23 @@ test("a code stops working after five wrong tries and when it expires", async ()
   )
 })
 
-test("says so when the SMS cannot be sent", async () => {
+const codeWhileSmsIsDown = () => {
   world.providers.hubtel.once("POST /", { status: 500, body: {} })
-  world.check(
-    "SMS provider down",
-    await world.api.post(`${auth}/registration/otp`, { phone: "0247777777" }),
-    503
-  )
+  return world.api.post(`${auth}/registration/otp`, { phone: "0247777777" })
+}
+
+test("says so when the SMS cannot be sent", async () => {
+  assert.equal((await codeWhileSmsIsDown()).status, 503)
 })
+
+testKnownProblem(
+  world,
+  12,
+  "does not show callers what the SMS provider said",
+  async () => {
+    assert.doesNotMatch((await codeWhileSmsIsDown()).body.message, /hubtel/i)
+  }
+)
 
 test("session, onboarding, and sign out", async () => {
   const { token } = agent
@@ -271,9 +280,6 @@ test("the storefront and its sales channel", async () => {
     ["a slug in use", { slug: "ama-sells" }],
     ["a reserved slug", { slug: "admin" }],
     ["a malformed slug", { slug: "No Spaces!" }],
-    ["an insecure image", { logoUrl: "javascript:alert(1)" }],
-    ["an unknown theme", { themePreset: "NOPE" }],
-    ["a bad WhatsApp number", { whatsappNumber: "123" }],
     ["an unknown field", { owner: "me" }],
   ]
   for (const [name, body] of refusals) {
@@ -283,6 +289,29 @@ test("the storefront and its sales channel", async () => {
     )
   }
 })
+
+testKnownProblem(
+  world,
+  13,
+  "refuses storefront details that would not work or be safe",
+  async () => {
+    const { token } = await world.agent("Careless Seller")
+    const accepted: string[] = []
+    for (const body of [
+      { logoUrl: "javascript:alert(1)" },
+      { bannerUrl: "http://images.contract.test/banner.png" },
+      { themePreset: "NOPE" },
+      { whatsappNumber: "123" },
+      { slug: "ab" },
+    ]) {
+      const { status } = await world.api.patch("/v1/agent/storefront", body, {
+        token,
+      })
+      if (status !== 400) accepted.push(Object.keys(body)[0]!)
+    }
+    assert.deepEqual(accepted, [])
+  }
+)
 
 testKnownProblem(
   world,

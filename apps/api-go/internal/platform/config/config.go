@@ -40,6 +40,10 @@ type Config struct {
 	Internal Internal
 
 	StorefrontURL string
+
+	// WebAppSecret proves that a web app is calling, so that its word on who is
+	// using it can be trusted for rate limits.
+	WebAppSecret Secret
 }
 
 // TLS is off when Domains is empty, and something else must then handle HTTPS.
@@ -115,6 +119,7 @@ func Load(lookup Lookup) (Config, error) {
 		Hubtel:        r.hubtel(),
 		Loops:         r.loops(),
 		StorefrontURL: r.storefrontURL(production),
+		WebAppSecret:  r.webAppSecret(production),
 		Agents: Agents{
 			OTPTTL:          r.seconds("AGENT_AUTH_OTP_TTL_SECONDS", 300),
 			OTPMaxAttempts:  r.positive("AGENT_AUTH_OTP_MAX_ATTEMPTS", 5),
@@ -370,6 +375,18 @@ func (r *reader) storefrontURL(production bool) string {
 		r.fail("%s must be an https:// address without a path", name)
 	}
 	return value
+}
+
+func (r *reader) webAppSecret(production bool) Secret {
+	const name = "DASHCHECKER_WEB_APP_SECRET"
+	value := r.optional(name)
+	switch {
+	case value == "" && production:
+		r.fail("%s is required", name)
+	case value != "" && len(value) < 32:
+		r.fail("%s must be at least 32 characters", name)
+	}
+	return Secret(value)
 }
 
 func (r *reader) internal() Internal {

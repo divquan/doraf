@@ -13,13 +13,12 @@ import (
 func serve(t *testing.T, r *http.Request) (*httptest.ResponseRecorder, string) {
 	t.Helper()
 	var logs bytes.Buffer
-	router := NewRouter(slog.New(slog.NewJSONHandler(&logs, nil)))
+	router := NewRouter(slog.New(slog.NewJSONHandler(&logs, nil)), nil, "")
 	router.Handle("GET /orders/{reference}", func(w http.ResponseWriter, _ *http.Request) error {
 		return JSON(w, http.StatusOK, []string(nil))
 	})
-	router.Handle("GET /known", func(w http.ResponseWriter, _ *http.Request) error {
-		w.Header().Set("Cache-Control", "no-store")
-		return &Error{http.StatusBadRequest, []string{"name must be a string"}}
+	router.Handle("GET /known", func(http.ResponseWriter, *http.Request) error {
+		return &Error{Status: http.StatusBadRequest, Message: []string{"name must be a string"}}
 	})
 	router.Handle("GET /unknown", func(http.ResponseWriter, *http.Request) error {
 		return errors.New("secret detail")
@@ -60,7 +59,7 @@ func TestResponses(t *testing.T) {
 		})
 	}
 	if got, _ := serve(t, httptest.NewRequest("GET", "/known", nil)); got.Header().Get("Cache-Control") != "no-store" {
-		t.Error("an error response lost its cache header")
+		t.Error("a response can be cached")
 	}
 }
 

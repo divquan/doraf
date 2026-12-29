@@ -1,14 +1,69 @@
 # Generates typed Go from each domain's queries.sql: "pnpm generate".
 version: "2"
 sql:
-  - engine: postgresql
-    schema: migrations
+  - schema: migrations
+    engine: postgresql
     queries: internal/catalog/queries.sql
     gen:
-      go:
+      go: &go
         package: catalogdb
         out: internal/catalog/catalogdb
         sql_package: pgx/v5
         omit_unused_structs: true
         emit_json_tags: true
         json_tags_case_style: camel
+        emit_pointers_for_null_types: true
+        overrides:
+          - { db_type: uuid, go_type: string }
+          - { db_type: uuid, nullable: true, go_type: { type: string, pointer: true } }
+          - { db_type: timestamptz, go_type: time.Time }
+          - { db_type: timestamptz, nullable: true, go_type: { type: time.Time, pointer: true } }
+          - { db_type: pg_catalog.timestamptz, go_type: time.Time }
+          - { db_type: pg_catalog.timestamptz, nullable: true, go_type: { type: time.Time, pointer: true } }
+          # Types the domains share, so that each does not get its own copy.
+          - { db_type: agent_status, go_type: string }
+          - { db_type: internal_role, go_type: string }
+          - { db_type: product_status, go_type: string }
+          - { db_type: otp_purpose, go_type: string }
+          - { db_type: delivery_channel, go_type: string }
+          - { db_type: delivery_message_state, go_type: string }
+  - schema: migrations
+    engine: postgresql
+    queries: internal/operations/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: operationsdb
+        out: internal/operations/operationsdb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/identity/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: identitydb
+        out: internal/identity/identitydb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/agents/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: agentsdb
+        out: internal/agents/agentsdb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/pricing/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: pricingdb
+        out: internal/pricing/pricingdb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/orders/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: ordersdb
+        out: internal/orders/ordersdb

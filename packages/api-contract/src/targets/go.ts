@@ -24,12 +24,16 @@ const binary = fileURLToPath(
   new URL("../../../../apps/api-go/dist/dashchecker", import.meta.url)
 )
 
+const WEB_APP_SECRET = "contract-web-app-secret-0123456789"
+
 /** The Go API: one process that also runs the outbox and scheduled work. */
 export const go: Target = {
   name: "go",
   knownProblems: new Set(),
-  directCallerHeaders: () => ({}),
-  webAppHeaders: () => ({}),
+  // Every connection here comes from this machine, so a test vouches for the
+  // address either way.
+  directCallerHeaders: callerHeaders,
+  webAppHeaders: callerHeaders,
 
   async prepareDatabase(databaseUrl) {
     if (!existsSync(binary)) {
@@ -58,14 +62,25 @@ export const go: Target = {
       url,
       outboxTask: null,
       runJob: () => Promise.reject(new Error("Plan 005 adds jobs in Phase 5")),
-      bootstrapAdministrator: () =>
-        Promise.reject(new Error("Plan 005 adds administrators in Phase 3")),
+      async bootstrapAdministrator(displayName) {
+        const { stdout } = await run(binary, ["bootstrap-admin", displayName], {
+          env,
+        })
+        return JSON.parse(stdout) as { userId: string; enrollmentToken: string }
+      },
       async stop() {
         await stopProcess(child)
         await new Promise((resolve) => log.end(resolve))
       },
     }
   },
+}
+
+function callerHeaders(ip: string): Record<string, string> {
+  return {
+    "x-dashchecker-caller-address": ip,
+    "x-dashchecker-web-app-secret": WEB_APP_SECRET,
+  }
 }
 
 function environment(options: StartOptions): Record<string, string> {
@@ -75,6 +90,7 @@ function environment(options: StartOptions): Record<string, string> {
     DATABASE_URL: options.databaseUrl,
     DASHCHECKER_CRYPTO_KEYS_JSON: JSON.stringify(CRYPTO_KEYS),
     DASHCHECKER_STOREFRONT_URL: STOREFRONT_URL,
+    DASHCHECKER_WEB_APP_SECRET: WEB_APP_SECRET,
     PAYSTACK_MODE: "live",
     PAYSTACK_SECRET_KEY,
     PAYSTACK_GUEST_EMAIL_DOMAIN: "guests.contract.test",

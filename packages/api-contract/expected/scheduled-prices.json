@@ -1,0 +1,29 @@
+{
+  "agent prices after a scheduled increase": {
+    "route": "GET /v1/agent-auth/prices",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "product": {
+          "id": "<uuid:1>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+          "status": "UNAVAILABLE"
+        },
+        "pricing": {
+          "currency": "GHS",
+          "basePriceMinor": 1600,
+          "maximumRetailPriceMinor": 2500,
+          "retailPriceMinor": 1600,
+          "profitMinor": 0,
+          "source": "DEFAULT"
+        }
+      }
+    ]
+  }
+}

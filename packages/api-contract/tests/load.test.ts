@@ -4,7 +4,6 @@ import type { ApiResponse } from "../src/client.ts"
 import {
   accepted,
   idempotent,
-  NO_ID,
   sleep,
   testFinish,
   testKnownProblem,
@@ -12,6 +11,7 @@ import {
   type Administrator,
   type Agent,
 } from "../src/world.ts"
+import { allowed, type Limited } from "../src/limits.ts"
 
 const world = useWorld("load")
 
@@ -87,27 +87,6 @@ test("never promises one voucher to two buyers", async () => {
 const order = () =>
   `/v1/sales-channels/web/${agent.webSalesId}/orders/DRF-${"0".repeat(24)}`
 
-type Limited = [name: string, limit: number, method: string, path: string]
-
-/** Calls until the answer is 429, and says how many were allowed. */
-async function allowed(
-  [name, , method, path]: Limited,
-  ip: string
-): Promise<number> {
-  const headers = world.target.directCallerHeaders(ip)
-  const body = method === "POST" ? {} : undefined
-  for (let count = 0; count < 40; count += 1) {
-    const response = await world.api.call(method, path, { body, headers })
-    if (response.status === 429) {
-      if (name === "checkout") world.check("too many requests", response)
-      return count
-    }
-  }
-  return Infinity
-}
-
-const passkeys = "/v1/internal-auth/passkeys"
-
 test("limits how often one address can call", async () => {
   const limited: Limited[] = [
     ["checkout", 10, "POST", order().replace(/\/DRF.*/, "")],
@@ -115,14 +94,10 @@ test("limits how often one address can call", async () => {
     ["payment retry", 10, "POST", `${order()}/retry`],
     ["voucher reveal", 10, "POST", `${order()}/reveal`],
     ["recovery code", 10, "POST", "/v1/buyer-recovery/verify"],
-    ["enrollment", 10, "POST", `${passkeys}/registration/verify`],
-    ["sign-in options", 10, "POST", `${passkeys}/authentication/options`],
-    ["sign-in", 10, "POST", `${passkeys}/authentication/verify`],
   ]
   for (const route of limited) {
-    assert.equal(await allowed(route, "192.0.2.1"), route[1], route[0])
+    assert.equal(await allowed(world, route, "192.0.2.1"), route[1], route[0])
   }
-  accepted(await world.api.post(`${passkeys}/authentication/options`))
 })
 
 testKnownProblem(
@@ -134,12 +109,10 @@ testKnownProblem(
       ["order status", 30, "GET", order()],
       ["recovery request", 5, "POST", "/v1/buyer-recovery/request"],
       ["recovered vouchers", 20, "GET", "/v1/buyer-recovery/vouchers"],
-      ["enrollment options", 5, "POST", `${passkeys}/registration/options`],
-      ["staff session", 20, "GET", "/v1/internal-auth/session"],
     ]
     const actual: Array<[string, number]> = []
     for (const route of limited) {
-      actual.push([route[0], await allowed(route, "192.0.2.2")])
+      actual.push([route[0], await allowed(world, route, "192.0.2.2")])
     }
     assert.deepEqual(
       actual,
@@ -167,20 +140,6 @@ testKnownProblem(
     assert.ok(!statuses(responses).includes(429), "a buyer was turned away")
   }
 )
-
-testKnownProblem(world, 3, "limits phone codes", async () => {
-  const headers = world.target.directCallerHeaders("192.0.2.77")
-  const seen: number[] = []
-  for (let call = 0; call < 40; call += 1) {
-    const { status } = await world.api.post(
-      "/v1/agent-auth/login/otp",
-      { phone: agent.phone },
-      { headers }
-    )
-    seen.push(status)
-  }
-  assert.ok(seen.includes(429), "40 codes were sent to one phone in a row")
-})
 
 const waiting = () =>
   world.db.value<number>(
@@ -250,16 +209,5 @@ testKnownProblem(
     )
   }
 )
-
-test("an unknown ID is refused everywhere the same way", async () => {
-  world.check(
-    "a malformed product ID",
-    await world.api.post(
-      `/v1/admin/products/${NO_ID}x/status`,
-      { status: "ACTIVE", reason: "Bad address" },
-      { token: administrator.token }
-    )
-  )
-})
 
 testFinish(world)

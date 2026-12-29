@@ -9,40 +9,47 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/divquan/doraf/apps/api-go/internal/catalog"
+	"github.com/divquan/doraf/apps/api-go/internal/identity"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/config"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/db"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/migrate"
 	"github.com/divquan/doraf/apps/api-go/migrations"
 )
 
 const usage = `Usage: dashchecker <command>
 
-  serve        run the API
-  migrate      bring the database schema up to date
-  seed         create the products
-  healthcheck  ask the running API whether it is alive
+  serve                   run the API
+  migrate                 bring the database schema up to date
+  seed                    create the products
+  bootstrap-admin <name>  invite the first administrator
+  healthcheck             ask the running API whether it is alive
 `
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if len(os.Args) != 2 {
+	arguments := map[string]int{"bootstrap-admin": 1}
+	if len(os.Args) < 2 || len(os.Args) != 2+arguments[os.Args[1]] {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
-	if err := run(ctx, os.Args[1]); err != nil {
+	if err := run(ctx, os.Args[1], os.Args[2:]); err != nil {
 		slog.New(slog.NewJSONHandler(os.Stderr, nil)).Error("failed",
 			"command", os.Args[1], "error", err.Error())
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, command string) error {
+func run(ctx context.Context, command string, arguments []string) error {
 	switch command {
 	case "serve":
 		settings, err := config.Load(os.Getenv)
@@ -62,11 +69,39 @@ func run(ctx context.Context, command string) error {
 		return withConnection(ctx, func(connection *pgx.Conn) error {
 			return catalog.Seed(ctx, connection)
 		})
+	case "bootstrap-admin":
+		return bootstrap(ctx, arguments[0])
 	case "healthcheck":
 		return healthcheck(ctx)
 	default:
 		return errors.New("unknown command\n" + usage)
 	}
+}
+
+// bootstrap prints a token that lets the first administrator register a passkey.
+func bootstrap(ctx context.Context, name string) error {
+	if name = strings.TrimSpace(name); name == "" || utf8.RuneCountInString(name) > 120 {
+		return errors.New("the name must have 1 to 120 characters")
+	}
+	settings, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
+	}
+	database, err := db.Open(ctx, string(settings.DatabaseURL))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	enrollment, err := identity.New(database, settings.Keys, settings.Internal).Bootstrap(ctx, name)
+	if err != nil {
+		return err
+	}
+	encoded, err := httpx.Encode(enrollment)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Println(string(encoded))
+	return err
 }
 
 func newLogger(production bool) *slog.Logger {

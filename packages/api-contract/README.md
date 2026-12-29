@@ -63,8 +63,8 @@ fails the test unless it is named there.
 ## The Go API
 
 `src/targets/go.ts` runs the Go API, and has no known problems to excuse. It
-serves only some routes so far, so CI runs part of the suite against it; each
-phase of the plan widens that part. The tests should not need to change.
+serves only some routes so far, so CI runs only the files listed in
+`.github/workflows/api.yml` against it; each phase of the plan adds more. The tests should not need to change.
 
 `outboxTask` is `null` there because the outbox will run inside the API. Remove
 that route from `src/routes.ts` once the NestJS API is gone.

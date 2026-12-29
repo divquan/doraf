@@ -174,6 +174,7 @@ func environment() ([]string, error) {
 		"DATABASE_URL=" + server + database,
 		"DASHCHECKER_CRYPTO_KEYS_JSON=" + string(encoded),
 		"DASHCHECKER_STOREFRONT_URL=https://shop.example.com",
+		"DASHCHECKER_WEB_APP_SECRET=" + strings.Repeat("budgets-only-", 3),
 		"PAYSTACK_MODE=live",
 		"PAYSTACK_SECRET_KEY=" + "sk_live_" + "budgets-only",
 		"PAYSTACK_GUEST_EMAIL_DOMAIN=guests.example.com",

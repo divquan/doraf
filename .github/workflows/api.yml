@@ -78,7 +78,7 @@ jobs:
       # Widen this as each phase adds routes, until it runs everything.
       - name: The parts of the suite the Go service covers so far
         run: >-
-          pnpm --filter @workspace/api-contract test platform
-          --only="health and catalog|request ID"
+          pnpm --filter @workspace/api-contract test
+          platform internal-auth agents pricing.test limits
         env:
           CONTRACT_TARGET: go

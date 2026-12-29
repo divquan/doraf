@@ -43,6 +43,7 @@ func production() map[string]string {
 		"INTERNAL_AUTH_RP_NAME":        "Dashchecker",
 		"INTERNAL_AUTH_RP_ID":          "example.com",
 		"INTERNAL_AUTH_ORIGIN":         "https://admin.example.com",
+		"DASHCHECKER_WEB_APP_SECRET":   strings.Repeat("hunter2-", 4),
 	}
 }
 
@@ -91,8 +92,11 @@ func TestRefusesBadSettings(t *testing.T) {
 		"origin path":       {map[string]string{"INTERNAL_AUTH_ORIGIN": "https://admin.example.com/"}, "without a path"},
 		"origin host":       {map[string]string{"INTERNAL_AUTH_ORIGIN": "https://notexample.com"}, "subdomain"},
 		"storefront":        {map[string]string{"DASHCHECKER_STOREFRONT_URL": ""}, "DASHCHECKER_STOREFRONT_URL must be"},
-		"TLS domain":        {map[string]string{"TLS_DOMAINS": "https://api.example.com"}, "TLS_DOMAINS must be"},
-		"keys not JSON":     {map[string]string{"DASHCHECKER_CRYPTO_KEYS_JSON": "hunter2"}, "must be a JSON object"},
+		"no web app secret": {map[string]string{"DASHCHECKER_WEB_APP_SECRET": ""}, "DASHCHECKER_WEB_APP_SECRET is required"},
+		"short web app secret": {map[string]string{"DASHCHECKER_WEB_APP_SECRET": "hunter2"},
+			"at least 32 characters"},
+		"TLS domain":    {map[string]string{"TLS_DOMAINS": "https://api.example.com"}, "TLS_DOMAINS must be"},
+		"keys not JSON": {map[string]string{"DASHCHECKER_CRYPTO_KEYS_JSON": "hunter2"}, "must be a JSON object"},
 		"missing key": {map[string]string{"DASHCHECKER_CRYPTO_KEYS_JSON": keysJSON(
 			map[string]string{"OTP_FINGERPRINT_KEY_BASE64": ""})}, "OTP_FINGERPRINT_KEY_BASE64 must be at least"},
 		"long master key": {map[string]string{"DASHCHECKER_CRYPTO_KEYS_JSON": keysJSON(

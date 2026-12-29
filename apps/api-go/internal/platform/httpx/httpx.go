@@ -5,13 +5,16 @@ package httpx
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"regexp"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,13 +22,41 @@ import (
 // Error is a response the caller may see. Any other error becomes a plain 500
 // and only reaches the logs.
 type Error struct {
-	Status  int
-	Message any // string, or []string for validation failures
+	Status     int
+	Message    any           // string, or []string for validation failures
+	Cause      error         // only for the logs
+	RetryAfter time.Duration // sent as a header when set
 }
 
-func (e *Error) Error() string { return fmt.Sprint(e.Message) }
+func (e *Error) Error() string {
+	if e.Cause != nil {
+		return fmt.Sprintf("%v: %v", e.Message, e.Cause)
+	}
+	return fmt.Sprint(e.Message)
+}
 
-func NotFound(message string) *Error { return &Error{http.StatusNotFound, message} }
+func (e *Error) Unwrap() error { return e.Cause }
+
+func BadRequest(message string) *Error {
+	return &Error{Status: http.StatusBadRequest, Message: message}
+}
+func Unauthorized(message string) *Error {
+	return &Error{Status: http.StatusUnauthorized, Message: message}
+}
+func Forbidden(message string) *Error {
+	return &Error{Status: http.StatusForbidden, Message: message}
+}
+func NotFound(message string) *Error {
+	return &Error{Status: http.StatusNotFound, Message: message}
+}
+func Conflict(message string) *Error {
+	return &Error{Status: http.StatusConflict, Message: message}
+}
+
+// Unavailable hides why from the caller, and cause goes to the logs.
+func Unavailable(message string, cause error) *Error {
+	return &Error{Status: http.StatusServiceUnavailable, Message: message, Cause: cause}
+}
 
 type errorBody struct {
 	Message    any    `json:"message"`
@@ -38,12 +69,17 @@ type HandlerFunc func(http.ResponseWriter, *http.Request) error
 
 // Router is an http.Handler. Patterns are those of http.ServeMux.
 type Router struct {
-	mux    *http.ServeMux
-	logger *slog.Logger
+	mux          *http.ServeMux
+	logger       *slog.Logger
+	limits       map[string]Limit
+	limiter      *Limiter
+	webAppSecret string
 }
 
-func NewRouter(logger *slog.Logger) *Router {
-	router := &Router{http.NewServeMux(), logger}
+// NewRouter limits each caller's use of the patterns in limits. Web apps that
+// know webAppSecret are counted as the people who use them.
+func NewRouter(logger *slog.Logger, limits map[string]Limit, webAppSecret string) *Router {
+	router := &Router{http.NewServeMux(), logger, limits, NewLimiter(), webAppSecret}
 	// Also catches known paths called with the wrong method.
 	router.Handle("/", func(_ http.ResponseWriter, r *http.Request) error {
 		return NotFound("Cannot " + r.Method + " " + r.URL.RequestURI())
@@ -52,16 +88,35 @@ func NewRouter(logger *slog.Logger) *Router {
 }
 
 func (router *Router) Handle(pattern string, handler HandlerFunc) {
+	if limit, ok := router.limits[pattern]; ok {
+		unlimited := handler
+		handler = func(w http.ResponseWriter, r *http.Request) error {
+			caller := callerAddress(r, router.webAppSecret)
+			if err := router.limiter.Allow(pattern, caller, limit); err != nil {
+				return err
+			}
+			return unlimited(w, r)
+		}
+	}
 	router.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		if err := handler(w, r); err != nil {
 			router.fail(w.(*response), err)
 		}
 	})
 }
 
+// Times keep the format the web apps already read: UTC, with milliseconds.
+var times = json.WithMarshalers(json.MarshalToFunc(func(encoder *jsontext.Encoder, value time.Time) error {
+	return encoder.WriteToken(jsontext.String(value.UTC().Format("2006-01-02T15:04:05.000Z")))
+}))
+
+// Encode turns a value into JSON the way every response does.
+func Encode(value any) ([]byte, error) { return json.Marshal(value, times) }
+
 // JSON writes a response. Encoding first means a failure is still a clean 500.
 func JSON(w http.ResponseWriter, status int, body any) error {
-	encoded, err := json.Marshal(body)
+	encoded, err := Encode(body)
 	if err != nil {
 		return fmt.Errorf("encode response: %w", err)
 	}
@@ -89,6 +144,7 @@ func (router *Router) ServeHTTP(writer http.ResponseWriter, r *http.Request) {
 	}
 	w := &response{ResponseWriter: writer}
 	w.Header().Set("X-Request-Id", id)
+	w.Header().Set("Cache-Control", "no-store") // Nearly everything here is private.
 	r = r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id))
 
 	defer func() {
@@ -109,8 +165,12 @@ func (router *Router) fail(w *response, err error) {
 		return // Too late to change the answer.
 	}
 	body := errorBody{Message: "Internal server error", StatusCode: 500}
-	if known, ok := errors.AsType[*Error](err); ok {
+	known, ok := errors.AsType[*Error](err)
+	if ok {
 		body = errorBody{known.Message, http.StatusText(known.Status), known.Status}
+	}
+	if known != nil && known.RetryAfter > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(known.RetryAfter.Seconds()))))
 	}
 	if err := JSON(w, body.StatusCode, body); err != nil {
 		w.err = errors.Join(w.err, err)
@@ -136,7 +196,7 @@ func (router *Router) log(w *response, r *http.Request, id string, took time.Dur
 		slog.Int("status", w.status),
 		slog.Int64("durationMs", took.Milliseconds()),
 	}
-	if w.err != nil && w.status >= 500 {
+	if known, ok := errors.AsType[*Error](w.err); w.err != nil && (!ok || known.Cause != nil || w.status >= 500) {
 		fields = append(fields, slog.String("error", w.err.Error()))
 	}
 	router.logger.LogAttrs(context.WithoutCancel(r.Context()), level, "request", fields...)

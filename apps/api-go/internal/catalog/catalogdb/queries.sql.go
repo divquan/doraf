@@ -48,6 +48,46 @@ func (q *Queries) ListAvailable(ctx context.Context) ([]ListAvailableRow, error)
 	return items, nil
 }
 
+const lockProduct = `-- name: LockProduct :one
+SELECT status FROM product WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockProduct(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockProduct, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
+const setProductStatus = `-- name: SetProductStatus :one
+UPDATE product SET status = $2, updated_at = now() WHERE id = $1
+RETURNING id, code, name, status
+`
+
+type SetProductStatusParams struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}
+
+type SetProductStatusRow struct {
+	ID     string `json:"id"`
+	Code   string `json:"code"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
+
+func (q *Queries) SetProductStatus(ctx context.Context, arg SetProductStatusParams) (SetProductStatusRow, error) {
+	row := q.db.QueryRow(ctx, setProductStatus, arg.ID, arg.Status)
+	var i SetProductStatusRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Status,
+	)
+	return i, err
+}
+
 const upsertProduct = `-- name: UpsertProduct :exec
 INSERT INTO product (code, name, scope_disclosure, display_order, updated_at)
 VALUES ($1, $2, $3, $4, now())

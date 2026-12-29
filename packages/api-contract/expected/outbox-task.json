@@ -1,0 +1,85 @@
+{
+  "task without a token": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Missing bearer token",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "task with a bad token": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Invalid bearer token",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "task for another audience": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Invalid token audience",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "task from another account": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Invalid token principal",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "task with a bad body": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "eventId must be a UUID",
+        "claimToken must be a UUID",
+        "eventType should not be empty",
+        "eventType must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "task for an unknown event": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 204,
+    "headers": {},
+    "body": null
+  },
+  "task": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 204,
+    "headers": {},
+    "body": null
+  },
+  "task delivered twice": {
+    "route": "POST /internal/tasks/outbox",
+    "status": 204,
+    "headers": {},
+    "body": null
+  }
+}

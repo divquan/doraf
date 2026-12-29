@@ -2,7 +2,8 @@
 
 ## Status
 
-- **State**: Phases 0 to 2 done (2026-12-29). Phase 3 is next.
+- **State**: Phases 0 to 2 done (2026-12-29). Phase 3 is built and waits for a
+  passkey test on a real device.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -112,15 +113,18 @@ problem 6, each has an expected-failure test in
 11. **Agents with longer names cannot withdraw.** The account name and masked
     phone are saved together in a 32-character column
     (`withdrawal.destination_mask`), so a name over 13 characters returns 500.
+12. **Provider messages reach callers**, such as `hubtel http 500 {}`.
+13. **Storefront details are not checked.** `javascript:alert(1)` is accepted as
+    a logo address, and any text as a theme or WhatsApp number.
+14. **A price change that overlaps a scheduled one returns 500** instead of 409.
 
-Smaller things to settle during the rewrite. The suite records today's behavior
-for each:
+The Go service fixes 3, 8, 12, 13, and 14 so far, and 2 and 10 for the routes it
+has.
+
+One smaller thing to settle in Phase 6. The suite records today's behavior:
 
 - A mistyped Mobile Money number, an unknown network, or a wrong merchant code
   returns 502 instead of 400.
-- Provider messages reach callers, such as `hubtel http 500 {}`.
-- Storefront image addresses, theme names, and WhatsApp numbers are not checked;
-  `javascript:alert(1)` is accepted as a logo address.
 
 ## Target design
 
@@ -316,6 +320,18 @@ body size limits, and rate limits.
 
 **Gate**: contract tests pass, and passkey enrollment and login work on a real
 device.
+
+**Built on 2026-12-29; the real-device test is left.** The Go service passes
+the five contract files for these routes. Passkey enrollment and login, and
+agent registration, also work through the real web apps with a browser's virtual
+passkey. The image grew to 14.9 MB (6.2 MB compressed), idle memory to 14 MB,
+and peak memory to 21 MB.
+
+Moved to Phase 5, because they need its routes or the outbox worker: rate limits
+for buyers, and the background work that applies a scheduled price. Until then a
+scheduled price takes effect on time, but agents' retail prices outside the new
+range are not adjusted. Order lists and sales summaries came forward from Phase
+5, because the agent dashboard needs them.
 
 ### Phase 4: Inventory and voucher encryption
 

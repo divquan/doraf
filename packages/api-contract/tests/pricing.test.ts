@@ -1,16 +1,16 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
-  accepted,
   idempotent,
   NO_ID,
   testFinish,
+  testKnownProblem,
   useWorld,
   type Administrator,
   type Agent,
 } from "../src/world.ts"
 
-const world = useWorld("pricing-inventory")
+const world = useWorld("pricing")
 const minutes = (count: number) =>
   new Date(Date.now() + count * 60_000).toISOString()
 
@@ -24,112 +24,6 @@ test("sets up staff and an agent", async () => {
   support = await world.support(administrator)
   agent = await world.agent()
   productId = await world.productId("WASSCE")
-})
-
-test("imports vouchers", async () => {
-  const { token } = administrator
-  const preview = "/v1/admin/inventory/imports/preview"
-  const entries = [
-    { serialNumber: "ABC0000001", pin: "012345678901" },
-    { serialNumber: "abc0000002", pin: "112345678901" },
-  ]
-  entries.forEach(({ pin }) => world.secrets.add(pin))
-  world.check(
-    "preview",
-    await world.api.post(preview, { productId, entries }, { token })
-  )
-  world.check(
-    "preview with bad rows",
-    await world.api.post(
-      preview,
-      {
-        productId,
-        entries: [
-          entries[0],
-          { serialNumber: "abc0000001", pin: "999999999999" },
-          { serialNumber: "ABC0000003", pin: entries[0]!.pin },
-          { serialNumber: "", pin: "12" },
-        ],
-      },
-      { token }
-    )
-  )
-  world.check(
-    "preview with no rows",
-    await world.api.post(preview, { productId, entries: [] }, { token })
-  )
-  world.check("preview without a session", await world.api.post(preview, {}))
-
-  const path = "/v1/admin/inventory/imports"
-  const batch = {
-    productId,
-    vendorName: "First Vendor",
-    vendorReference: "INV-1",
-    acquisitionDate: "2026-02-28",
-    unitAcquisitionCostMinor: "850",
-    reason: "February stock",
-    entries,
-  }
-  const { batchId } = world.check(
-    "import",
-    await world.api.post(path, batch, { token })
-  ).body
-  world.check(
-    "import the same vouchers again",
-    await world.api.post(
-      path,
-      { ...batch, vendorReference: "INV-2" },
-      { token }
-    )
-  )
-  world.check(
-    "import for an unknown product",
-    await world.api.post(path, { ...batch, productId: NO_ID }, { token })
-  )
-  world.check(
-    "import with a bad date and cost",
-    await world.api.post(
-      path,
-      {
-        ...batch,
-        acquisitionDate: "28/02/2026",
-        unitAcquisitionCostMinor: 1.5,
-      },
-      { token }
-    )
-  )
-  world.check(
-    "import as support",
-    await world.api.post(path, batch, { token: support.token })
-  )
-
-  world.check(
-    "inventory",
-    await world.api.get("/v1/admin/inventory", { token })
-  )
-  world.check(
-    "inventory without a session",
-    await world.api.get("/v1/admin/inventory")
-  )
-  const batchPath = `/v1/admin/inventory/batches/${batchId}`
-  const batchView = await world.api.get(batchPath, { token })
-  // Vouchers imported together have no fixed order.
-  batchView.body.vouchers.sort(
-    (left: { serialMask: string }, right: { serialMask: string }) =>
-      left.serialMask.localeCompare(right.serialMask)
-  )
-  world.check("batch", batchView)
-  world.check(
-    "batch that does not exist",
-    await world.api.get(`/v1/admin/inventory/batches/${NO_ID}`, { token })
-  )
-  world.checkValue(
-    "inventory events",
-    await world.db.query(
-      `SELECT event_type, count(*)::int AS count FROM inventory_event
-       GROUP BY 1 ORDER BY 1`
-    )
-  )
 })
 
 test("default prices", async () => {
@@ -226,6 +120,14 @@ test("product status", async () => {
     await world.api.post(
       `/v1/admin/products/${NO_ID}/status`,
       { status: "ACTIVE", reason: "Ready" },
+      { token }
+    )
+  )
+  world.check(
+    "a malformed product ID",
+    await world.api.post(
+      `/v1/admin/products/${NO_ID}x/status`,
+      { status: "ACTIVE", reason: "Bad address" },
       { token }
     )
   )
@@ -348,45 +250,74 @@ test("overrides for one agent", async () => {
   )
 })
 
-test("a scheduled price starts on time and clamps agents", async () => {
+test("schedules a price for later", async () => {
   const { token } = administrator
-  const path = `/v1/admin/products/${productId}/pricing-policies`
-  world.check(
-    "schedule a price",
-    await world.api.post(
-      path,
+  const schedule = (start: string) =>
+    world.api.post(
+      `/v1/admin/products/${productId}/pricing-policies`,
       {
         basePriceMinor: 1600,
         maximumRetailPriceMinor: 2500,
-        effectiveFrom: minutes(60),
+        effectiveFrom: start,
         reason: "Vendor increase",
       },
       { token, headers: idempotent() }
     )
-  )
+  const start = minutes(60)
+  world.check("schedule a price", await schedule(start))
   world.check(
     "pricing with a scheduled change",
     await world.api.get("/v1/admin/products/pricing", { token })
   )
-  await world.settle()
-  assert.equal(
-    await world.db.value(
-      `SELECT count(*)::int FROM outbox_event
-       WHERE event_type = 'PRODUCT_PRICING_POLICY_ACTIVATION_DUE'
-         AND state = 'PENDING'`
-    ),
-    1,
-    "nothing happens before the start time"
-  )
-
-  await world.advance(61)
-  await world.running.runJob("outbox-repair")
-  await world.settle()
   world.check(
-    "agent prices after a scheduled increase",
+    "agent prices before a scheduled change",
     await world.api.get("/v1/agent-auth/prices", { token: agent.token })
   )
-  accepted(await world.api.get(`/v1/sales-channels/web/${agent.webSalesId}`))
+  assert.deepEqual(
+    await world.db.query(
+      `SELECT event_type, available_at = $1::timestamptz AS on_time
+       FROM outbox_event WHERE available_at > now() + interval '1 minute'`,
+      [start]
+    ),
+    [{ event_type: "PRODUCT_PRICING_POLICY_ACTIVATION_DUE", on_time: true }]
+  )
+})
+
+testKnownProblem(
+  world,
+  14,
+  "says so when another price already starts later",
+  async () => {
+    const { status } = await world.api.post(
+      `/v1/admin/products/${productId}/pricing-policies`,
+      {
+        basePriceMinor: 1200,
+        maximumRetailPriceMinor: 2200,
+        effectiveFrom: minutes(30),
+        reason: "In between",
+      },
+      { token: administrator.token, headers: idempotent() }
+    )
+    assert.equal(status, 409)
+  }
+)
+
+test("audit trail and events", async () => {
+  world.checkValue(
+    "audit trail",
+    await world.db.query(
+      `SELECT action, entity_type, reason, safe_metadata FROM audit_event
+       WHERE action ~ 'PRIC|PRODUCT' ORDER BY action, created_at`
+    )
+  )
+  world.checkValue(
+    "events",
+    await world.db.query(
+      `SELECT event_type, aggregate_type, aggregate_version,
+         payload - 'requestId' AS payload
+       FROM outbox_event ORDER BY event_type, created_at`
+    )
+  )
 })
 
 testFinish(world)

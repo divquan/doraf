@@ -235,19 +235,6 @@
       "statusCode": 401
     }
   },
-  "SMS provider down": {
-    "route": "POST /v1/agent-auth/registration/otp",
-    "status": 503,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "hubtel http 500 {}",
-      "error": "Service Unavailable",
-      "statusCode": 503
-    }
-  },
   "session": {
     "route": "GET /v1/agent-auth/session",
     "status": 200,
@@ -861,75 +848,6 @@
       ],
       "error": "Bad Request",
       "statusCode": 400
-    }
-  },
-  "storefront with an insecure image": {
-    "route": "PATCH /v1/agent/storefront",
-    "status": 200,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "type": "WEB",
-      "publicId": "<sales-id:1>",
-      "slug": null,
-      "webSalesId": "<sales-id:1>",
-      "path": "/buy/<sales-id:1>",
-      "subdomainUrl": "https://<sales-id:1>.contract.test",
-      "storeName": null,
-      "tagline": null,
-      "logoUrl": "javascript:alert(1)",
-      "bannerUrl": null,
-      "whatsappNumber": null,
-      "themePreset": "default",
-      "announcement": null
-    }
-  },
-  "storefront with an unknown theme": {
-    "route": "PATCH /v1/agent/storefront",
-    "status": 200,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "type": "WEB",
-      "publicId": "<sales-id:1>",
-      "slug": null,
-      "webSalesId": "<sales-id:1>",
-      "path": "/buy/<sales-id:1>",
-      "subdomainUrl": "https://<sales-id:1>.contract.test",
-      "storeName": null,
-      "tagline": null,
-      "logoUrl": "javascript:alert(1)",
-      "bannerUrl": null,
-      "whatsappNumber": null,
-      "themePreset": "NOPE",
-      "announcement": null
-    }
-  },
-  "storefront with a bad WhatsApp number": {
-    "route": "PATCH /v1/agent/storefront",
-    "status": 200,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "type": "WEB",
-      "publicId": "<sales-id:1>",
-      "slug": null,
-      "webSalesId": "<sales-id:1>",
-      "path": "/buy/<sales-id:1>",
-      "subdomainUrl": "https://<sales-id:1>.contract.test",
-      "storeName": null,
-      "tagline": null,
-      "logoUrl": "javascript:alert(1)",
-      "bannerUrl": null,
-      "whatsappNumber": "123",
-      "themePreset": "NOPE",
-      "announcement": null
     }
   },
   "storefront with an unknown field": {

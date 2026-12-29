@@ -12,3 +12,10 @@ ON CONFLICT (code) DO UPDATE SET
   scope_disclosure = excluded.scope_disclosure,
   display_order = excluded.display_order,
   updated_at = now();
+
+-- name: LockProduct :one
+SELECT status FROM product WHERE id = $1 FOR UPDATE;
+
+-- name: SetProductStatus :one
+UPDATE product SET status = $2, updated_at = now() WHERE id = $1
+RETURNING id, code, name, status;
