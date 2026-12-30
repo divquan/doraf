@@ -5,7 +5,6 @@ import {
   accepted,
   NO_ID,
   testFinish,
-  testKnownProblem,
   useWorld,
   type Agent,
 } from "../src/world.ts"
@@ -166,14 +165,9 @@ test("says so when the SMS cannot be sent", async () => {
   assert.equal((await codeWhileSmsIsDown()).status, 503)
 })
 
-testKnownProblem(
-  world,
-  12,
-  "does not show callers what the SMS provider said",
-  async () => {
-    assert.doesNotMatch((await codeWhileSmsIsDown()).body.message, /hubtel/i)
-  }
-)
+test("does not show callers what the SMS provider said", async () => {
+  assert.doesNotMatch((await codeWhileSmsIsDown()).body.message, /hubtel/i)
+})
 
 test("session, onboarding, and sign out", async () => {
   const { token } = agent
@@ -290,48 +284,38 @@ test("the storefront and its sales channel", async () => {
   }
 })
 
-testKnownProblem(
-  world,
-  13,
-  "refuses storefront details that would not work or be safe",
-  async () => {
-    const { token } = await world.agent("Careless Seller")
-    const accepted: string[] = []
-    for (const body of [
-      { logoUrl: "javascript:alert(1)" },
-      { bannerUrl: "http://images.contract.test/banner.png" },
-      { themePreset: "NOPE" },
-      { whatsappNumber: "123" },
-      { slug: "ab" },
-    ]) {
-      const { status } = await world.api.patch("/v1/agent/storefront", body, {
-        token,
-      })
-      if (status !== 400) accepted.push(Object.keys(body)[0]!)
-    }
-    assert.deepEqual(accepted, [])
+test("refuses storefront details that would not work or be safe", async () => {
+  const { token } = await world.agent("Careless Seller")
+  const accepted: string[] = []
+  for (const body of [
+    { logoUrl: "javascript:alert(1)" },
+    { bannerUrl: "http://images.contract.test/banner.png" },
+    { themePreset: "NOPE" },
+    { whatsappNumber: "123" },
+    { slug: "ab" },
+  ]) {
+    const { status } = await world.api.patch("/v1/agent/storefront", body, {
+      token,
+    })
+    if (status !== 400) accepted.push(Object.keys(body)[0]!)
   }
-)
+  assert.deepEqual(accepted, [])
+})
 
-testKnownProblem(
-  world,
-  8,
-  "a withdrawal code goes to the agent's phone",
-  async () => {
-    const other = await world.agent("Wants Money")
-    const before = world.providers.hubtel.codes(other.phone).length
-    accepted(
-      await world.api.post(`${auth}/withdrawals/otp`, undefined, {
-        token: other.token,
-      })
-    )
-    assert.equal(
-      world.providers.hubtel.codes(other.phone).length,
-      before + 1,
-      "the agent's phone received no code"
-    )
-  }
-)
+test("a withdrawal code goes to the agent's phone", async () => {
+  const other = await world.agent("Wants Money")
+  const before = world.providers.hubtel.codes(other.phone).length
+  accepted(
+    await world.api.post(`${auth}/withdrawals/otp`, undefined, {
+      token: other.token,
+    })
+  )
+  assert.equal(
+    world.providers.hubtel.codes(other.phone).length,
+    before + 1,
+    "the agent's phone received no code"
+  )
+})
 
 test("withdrawal codes", async () => {
   const { token } = agent

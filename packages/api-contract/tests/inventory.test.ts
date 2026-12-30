@@ -5,7 +5,6 @@ import {
   accepted,
   NO_ID,
   testFinish,
-  testKnownProblem,
   useWorld,
   type Administrator,
 } from "../src/world.ts"
@@ -285,7 +284,7 @@ test("imports the same vouchers once when sent together", async () => {
   assert.equal((await storedVouchers()).length, 3 + entries.length)
 })
 
-testKnownProblem(world, 15, "imports a large batch", async () => {
+test("imports a large batch", async () => {
   const { status, body } = await world.api.post(
     "/v1/admin/inventory/imports",
     importOf(numbered("LARGE", "6", 5000)),

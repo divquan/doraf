@@ -1,16 +1,10 @@
 /**
  * Every route the API serves. A run fails unless each one was called with both
  * an accepted and a refused request. `only` marks routes that cannot refuse.
- * `brokenBy` names the known problem that keeps a route from ever answering.
- * `nestOnly` marks routes that the Go API has no use for, and `goOnly` routes
- * that are new in it.
  */
 interface Route {
   route: string
   only?: "accepted"
-  brokenBy?: number
-  nestOnly?: true
-  goOnly?: true
 }
 
 const accepts = (route: string): Route => ({ route, only: "accepted" })
@@ -23,7 +17,6 @@ export const ROUTES: Route[] = [
   // Refusing would mean taking the database away from every other test.
   accepts("GET /health/ready"),
   accepts("GET /v1/catalog/products"),
-  { route: "POST /internal/tasks/outbox", nestOnly: true },
 
   both("POST /v1/agent-auth/registration/otp"),
   both("POST /v1/agent-auth/registration/verify"),
@@ -82,8 +75,8 @@ export const ROUTES: Route[] = [
   both("POST /v1/admin/agents/:agentId/suspend"),
   both("POST /v1/admin/agents/:agentId/restore"),
 
-  { route: "GET /v1/admin/agents/:agentId/wallet", goOnly: true },
-  { route: "POST /v1/admin/agents/:agentId/manual-payouts", goOnly: true },
+  both("GET /v1/admin/agents/:agentId/wallet"),
+  both("POST /v1/admin/agents/:agentId/manual-payouts"),
 
   both("GET /v1/admin/products/pricing"),
   both("POST /v1/admin/products/:productId/pricing-policies"),
@@ -97,13 +90,9 @@ export const ROUTES: Route[] = [
 
   both("GET /v1/admin/orders"),
   both("GET /v1/admin/orders/fulfillment-exceptions"),
-  {
-    route:
-      "POST /v1/admin/orders/fulfillment-exceptions/:orderId/refund-request",
-    brokenBy: 9,
-  },
+  both("POST /v1/admin/orders/fulfillment-exceptions/:orderId/refund-request"),
   both("GET /v1/admin/refunds"),
-  { route: "POST /v1/admin/refunds/:refundId/approve", brokenBy: 9 },
+  both("POST /v1/admin/refunds/:refundId/approve"),
 
   both("GET /v1/admin/withdrawals"),
   both("POST /v1/admin/withdrawals/:withdrawalId/approve"),

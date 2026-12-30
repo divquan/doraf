@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { callerHeaders } from "../src/api.ts"
 import type { ApiResponse } from "../src/client.ts"
 import {
   accepted,
   idempotent,
   sleep,
   testFinish,
-  testKnownProblem,
   useWorld,
   type Administrator,
   type Agent,
@@ -42,16 +42,11 @@ function rush(buyers: number, productId: string): Promise<ApiResponse[]> {
 const statuses = (responses: ApiResponse[]) =>
   responses.map(({ status }) => status).sort()
 
-testKnownProblem(
-  world,
-  1,
-  "20 buyers at once all get an order when there is stock",
-  async () => {
-    const responses = await rush(20, wassce)
-    const refused = statuses(responses).filter((status) => status !== 201)
-    assert.deepEqual(refused, [], `${refused.length} of 20 were turned away`)
-  }
-)
+test("20 buyers at once all get an order when there is stock", async () => {
+  const responses = await rush(20, wassce)
+  const refused = statuses(responses).filter((status) => status !== 201)
+  assert.deepEqual(refused, [], `${refused.length} of 20 were turned away`)
+})
 
 test("sells the last voucher to one buyer only", async () => {
   const responses = await rush(10, novdec)
@@ -65,9 +60,7 @@ test("sells the last voucher to one buyer only", async () => {
     ),
     sold
   )
-  if (!world.target.knownProblems.has(1)) {
-    assert.deepEqual(statuses(responses), [201, ...Array(9).fill(409)])
-  }
+  assert.deepEqual(statuses(responses), [201, ...Array(9).fill(409)])
 })
 
 test("never promises one voucher to two buyers", async () => {
@@ -99,35 +92,25 @@ test("limits how often one address can call", async () => {
   }
 })
 
-testKnownProblem(
-  world,
-  10,
-  "applies the limit each route asks for",
-  async () => {
-    const route: Limited = ["order status", 30, "GET", order()]
-    assert.equal(await allowed(world, route, "192.0.2.2"), route[1])
-  }
-)
+test("applies the limit each route asks for", async () => {
+  const route: Limited = ["order status", 30, "GET", order()]
+  assert.equal(await allowed(world, route, "192.0.2.2"), route[1])
+})
 
-testKnownProblem(
-  world,
-  2,
-  "buyers who share the web app do not share a limit",
-  async () => {
-    const responses: ApiResponse[] = []
-    for (let buyer = 1; buyer <= 12; buyer += 1) {
-      responses.push(
-        await world.api.post(`${order()}/reveal`, undefined, {
-          headers: {
-            "x-forwarded-for": "",
-            ...world.target.webAppHeaders(`198.51.100.${buyer}`),
-          },
-        })
-      )
-    }
-    assert.ok(!statuses(responses).includes(429), "a buyer was turned away")
+test("buyers who share the web app do not share a limit", async () => {
+  const responses: ApiResponse[] = []
+  for (let buyer = 1; buyer <= 12; buyer += 1) {
+    responses.push(
+      await world.api.post(`${order()}/reveal`, undefined, {
+        headers: {
+          "x-forwarded-for": "",
+          ...callerHeaders(`198.51.100.${buyer}`),
+        },
+      })
+    )
   }
-)
+  assert.ok(!statuses(responses).includes(429), "a buyer was turned away")
+})
 
 const waiting = () =>
   world.db.value<number>(
@@ -135,67 +118,54 @@ const waiting = () =>
      WHERE event_type = 'AGENT_RETAIL_PRICE_SET' AND state = 'PENDING'`
   )
 
-testKnownProblem(
-  world,
-  4,
-  "work that arrives during other work is not left for the repair job",
-  async () => {
-    const agents = [
-      await world.agent("First"),
-      await world.agent("Second"),
-      await world.agent("Third"),
-    ]
-    await world.settle()
-    for (let round = 0; round < 10; round += 1) {
-      // Each change lands while the one before it is still being published.
-      await Promise.all(
-        agents.map(async ({ token }, index) => {
-          await sleep(index * 15)
-          await world.api.post(
-            `/v1/agent-auth/prices/${wassce}`,
-            { retailPriceMinor: 1500 + round },
-            { token, headers: idempotent() }
-          )
-        })
-      )
-      for (let waited = 0; (await waiting()) > 0; waited += 50) {
-        assert.ok(
-          waited < 1_500,
-          "an event was still waiting after 1.5 seconds"
+test("work that arrives during other work is not left for the repair job", async () => {
+  const agents = [
+    await world.agent("First"),
+    await world.agent("Second"),
+    await world.agent("Third"),
+  ]
+  await world.settle()
+  for (let round = 0; round < 10; round += 1) {
+    // Each change lands while the one before it is still being published.
+    await Promise.all(
+      agents.map(async ({ token }, index) => {
+        await sleep(index * 15)
+        await world.api.post(
+          `/v1/agent-auth/prices/${wassce}`,
+          { retailPriceMinor: 1500 + round },
+          { token, headers: idempotent() }
         )
-        await sleep(50)
-      }
+      })
+    )
+    for (let waited = 0; (await waiting()) > 0; waited += 50) {
+      assert.ok(waited < 1_500, "an event was still waiting after 1.5 seconds")
+      await sleep(50)
     }
   }
-)
+})
 
-testKnownProblem(
-  world,
-  5,
-  "a lowered price is handled in the end",
-  async () => {
-    await world.settle()
-    accepted(
-      await world.api.post(
-        `/v1/admin/products/${wassce}/agent-overrides/${agent.id}`,
-        {
-          maximumRetailPriceMinor: 1200,
-          effectiveFrom: new Date(Date.now() - 1000).toISOString(),
-          reason: "Lower the price",
-        },
-        { token: administrator.token, headers: idempotent() }
-      )
+test("a lowered price is handled in the end", async () => {
+  await world.settle()
+  accepted(
+    await world.api.post(
+      `/v1/admin/products/${wassce}/agent-overrides/${agent.id}`,
+      {
+        maximumRetailPriceMinor: 1200,
+        effectiveFrom: new Date(Date.now() - 1000).toISOString(),
+        reason: "Lower the price",
+      },
+      { token: administrator.token, headers: idempotent() }
     )
-    await world.running.runJob("outbox-repair")
-    await sleep(1_000)
-    assert.deepEqual(
-      await world.db.query(
-        `SELECT DISTINCT event_type FROM outbox_event
+  )
+  await world.running.runJob("outbox-repair")
+  await sleep(1_000)
+  assert.deepEqual(
+    await world.db.query(
+      `SELECT DISTINCT event_type FROM outbox_event
        WHERE state = 'PENDING' AND available_at <= now()`
-      ),
-      []
-    )
-  }
-)
+    ),
+    []
+  )
+})
 
 testFinish(world)

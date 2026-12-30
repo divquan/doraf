@@ -7,7 +7,6 @@ import {
   NO_ID,
   sleep,
   testFinish,
-  testKnownProblem,
   useWorld,
   type Administrator,
   type Agent,
@@ -62,12 +61,13 @@ async function excessPayment(): Promise<string> {
   )
 }
 
-/** Approves whatever the response says: problem 9 turns it into an error. */
 async function approve(refundId: string): Promise<void> {
-  await world.api.post(
-    `/v1/admin/refunds/${refundId}/approve`,
-    { reason: "Paid twice" },
-    { token: administrator.token }
+  accepted(
+    await world.api.post(
+      `/v1/admin/refunds/${refundId}/approve`,
+      { reason: "Paid twice" },
+      { token: administrator.token }
+    )
   )
   await world.settle()
 }
@@ -193,42 +193,32 @@ async function releaseClaim(eventType: string): Promise<void> {
   )
 }
 
-testKnownProblem(
-  world,
-  7,
-  "a refund Paystack accepted is not marked as failed",
-  async () => {
-    await world.renewSessions()
-    const refundId = await excessPayment()
-    paystack.once("POST /refund", () =>
-      releaseClaim("REFUND_SUBMISSION_REQUIRED")
-    )
-    await approve(refundId)
-    const state = await finalState("SUBMITTING", () =>
-      world.db.value("SELECT state FROM refund WHERE id = $1", [refundId])
-    )
-    assert.notEqual(state, "FAILED")
-  }
-)
+test("a refund Paystack accepted is not marked as failed", async () => {
+  await world.renewSessions()
+  const refundId = await excessPayment()
+  paystack.once("POST /refund", () =>
+    releaseClaim("REFUND_SUBMISSION_REQUIRED")
+  )
+  await approve(refundId)
+  const state = await finalState("SUBMITTING", () =>
+    world.db.value("SELECT state FROM refund WHERE id = $1", [refundId])
+  )
+  assert.notEqual(state, "FAILED")
+})
 
-testKnownProblem(
-  world,
-  7,
-  "a message Hubtel accepted is not marked as uncertain",
-  async () => {
-    await world.renewSessions()
-    hubtel.once("POST /", () => releaseClaim("DELIVERY_MESSAGE_REQUESTED"))
-    const { reference } = await world.sell(agent, productId)
-    const state = await finalState("PENDING", () =>
-      world.db.value(
-        `SELECT m.state FROM delivery_message m
+test("a message Hubtel accepted is not marked as uncertain", async () => {
+  await world.renewSessions()
+  hubtel.once("POST /", () => releaseClaim("DELIVERY_MESSAGE_REQUESTED"))
+  const { reference } = await world.sell(agent, productId)
+  const state = await finalState("PENDING", () =>
+    world.db.value(
+      `SELECT m.state FROM delivery_message m
          JOIN "order" o ON o.id = m.order_id WHERE o.public_reference = $1`,
-        [reference]
-      )
+      [reference]
     )
-    assert.notEqual(state, "UNKNOWN")
-  }
-)
+  )
+  assert.notEqual(state, "UNKNOWN")
+})
 
 let exceptionId: string
 
@@ -265,7 +255,7 @@ test("a late payment without stock becomes an exception", async () => {
   )
 })
 
-testKnownProblem(world, 9, "exceptions can be listed", async () => {
+test("exceptions can be listed", async () => {
   const response = await world.api.get(
     "/v1/admin/orders/fulfillment-exceptions",
     { token: administrator.token }
@@ -274,7 +264,7 @@ testKnownProblem(world, 9, "exceptions can be listed", async () => {
   assert.equal(response.body[0].id, exceptionId)
 })
 
-testKnownProblem(world, 9, "an exception can be refunded", async () => {
+test("an exception can be refunded", async () => {
   const path = `/v1/admin/orders/fulfillment-exceptions/${exceptionId}/refund-request`
   const request = () =>
     world.api.post(
@@ -295,7 +285,7 @@ testKnownProblem(world, 9, "an exception can be refunded", async () => {
   assert.equal(second.status, 409, "a second request is refused")
 })
 
-testKnownProblem(world, 9, "refunds can be listed and approved", async () => {
+test("refunds can be listed and approved", async () => {
   const { token } = administrator
   const list = await world.api.get("/v1/admin/refunds", { token })
   assert.equal(list.status, 200)
@@ -310,7 +300,7 @@ testKnownProblem(world, 9, "refunds can be listed and approved", async () => {
   assert.equal(approved.status, 201)
 })
 
-testKnownProblem(world, 5, "every event is handled in the end", async () => {
+test("every event is handled in the end", async () => {
   await world.running.runJob("outbox-repair")
   await world.settle()
   assert.deepEqual(

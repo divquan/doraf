@@ -2,7 +2,8 @@
 
 ## Status
 
-- **State**: Phases 0 to 6 done (2026-12-30). Phase 7 is next.
+- **State**: Built and in place (2026-12-30). The live sandbox run
+  remains; it needs a server and provider accounts.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -265,8 +266,8 @@ One process makes in-memory limits correct.
 
 ## Phases
 
-Each phase ends with a gate that must pass before the next begins. The current
-API stays in the repository, runnable, until Phase 7.
+Each phase ends with a gate that must pass before the next begins. The NestJS
+API stayed in the repository, runnable, until Phase 7.
 
 ### Phase 0: Record the decisions
 
@@ -482,6 +483,24 @@ needs it too: NestJS still has problem 9.
 
 **Gate**: product owner accepts the sandbox run. Live Paystack keys stay behind
 the existing launch gates.
+
+**Done on 2026-12-30:**
+
+- `apps/api-go` became `apps/api`. The NestJS code, Prisma, `deploy/gcloud`,
+  `cloudbuild.yaml`, and the Cloud Tasks settings are gone, which also removed
+  549 npm packages.
+- The contract suite tests the Go service alone, with stricter checks, and
+  takes 7 seconds.
+- `pnpm dev` starts the database, the API, and the web apps together.
+- The deployment was rehearsed with the image and `compose.yml` on an empty
+  database, with stand-in providers: migrate, seed, first administrator, and a
+  sale. A backup was restored on another PostgreSQL server. Its vouchers could
+  be read with the saved keys and not with a wrong key, and the records added
+  up.
+
+**Not done:** the server, the sandbox run through the real providers, and the
+24-hour soak. The [deployment to-do](../docs/planning/deployment-todo.md) lists
+the steps.
 
 ## Open questions
 

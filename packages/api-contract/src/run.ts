@@ -3,14 +3,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { prepareDatabase } from "./api.ts"
 import { createTemplate, removeLeftovers } from "./database.ts"
 import { ROUTES } from "./routes.ts"
-import { selectedTarget } from "./targets/index.ts"
-
-/** How the NestJS API is built, and the switch away from it. */
-const NEST_ONLY = ["interop.test.ts", "outbox-task.test.ts"]
-/** What the NestJS API never had. */
-const GO_ONLY = ["manual-payouts.test.ts"]
 
 // Usage: run.ts [--record] [--only=<test name pattern>] [file name fragments...]
 const args = process.argv.slice(2)
@@ -19,12 +14,8 @@ const only = args.find((arg) => arg.startsWith("--only="))?.slice(7)
 const fragments = args.filter((arg) => !arg.startsWith("--"))
 
 const testDirectory = fileURLToPath(new URL("../tests/", import.meta.url))
-const target = selectedTarget()
 const files = readdirSync(testDirectory)
   .filter((file) => file.endsWith(".test.ts"))
-  .filter(
-    (file) => !(target.name === "nest" ? GO_ONLY : NEST_ONLY).includes(file)
-  )
   .filter(
     (file) =>
       fragments.length === 0 ||
@@ -33,9 +24,9 @@ const files = readdirSync(testDirectory)
 if (files.length === 0) throw new Error("No test files match")
 
 const coverageDirectory = mkdtempSync(join(tmpdir(), "api-contract-"))
-console.log(`Testing the ${target.name} API with ${files.length} files`)
+console.log(`Testing the API with ${files.length} files`)
 
-await createTemplate((url) => target.prepareDatabase(url))
+await createTemplate(prepareDatabase)
 const code = await new Promise<number>((resolve) => {
   const child = spawn(
     process.execPath,
@@ -79,17 +70,9 @@ function missingCoverage(): string[] {
         ) as string[]
     )
   )
-  return ROUTES.filter(
-    ({ nestOnly, goOnly }) => !(target.name === "nest" ? goOnly : nestOnly)
-  ).flatMap(({ route, only, brokenBy }) =>
+  return ROUTES.flatMap(({ route, only }) =>
     ["accepted", "refused"]
       .filter((outcome) => !only || outcome === only)
-      .filter(
-        (outcome) =>
-          outcome === "refused" ||
-          !brokenBy ||
-          !target.knownProblems.has(brokenBy)
-      )
       .filter((outcome) => !seen.has(`${route} ${outcome}`))
       .map((outcome) => `${route} (${outcome})`)
   )

@@ -72,7 +72,7 @@ export default async function AgentDetailPage({
   let summary: AgentSalesSummary
   let ordersData: { items: AgentOrderItem[]; pagination: OrderPagination }
   let pricingData: AgentPricingOverridesData
-  let wallet: AgentWalletBalance | null
+  let wallet: AgentWalletBalance
   try {
     identity = (await apiJson(identityRes)) as AgentIdentity
     summary = (await apiJson(summaryRes)) as AgentSalesSummary
@@ -81,11 +81,7 @@ export default async function AgentDetailPage({
       pagination: OrderPagination
     }
     pricingData = (await apiJson(pricingRes)) as AgentPricingOverridesData
-    // The NestJS API does not have this route.
-    wallet =
-      walletRes.status === 404
-        ? null
-        : ((await apiJson(walletRes)) as AgentWalletBalance)
+    wallet = (await apiJson(walletRes)) as AgentWalletBalance
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound()
     throw error
@@ -117,15 +113,13 @@ export default async function AgentDetailPage({
         <AgentSalesSummaryGrid summary={summary} />
       </section>
 
-      {wallet ? (
-        <section>
-          <AgentWallet
-            agentId={agentId}
-            isActive={identity.status === "ACTIVE"}
-            wallet={wallet}
-          />
-        </section>
-      ) : null}
+      <section>
+        <AgentWallet
+          agentId={agentId}
+          isActive={identity.status === "ACTIVE"}
+          wallet={wallet}
+        />
+      </section>
 
       <section>
         <AgentPricingOverrides agentId={agentId} data={pricingData} />

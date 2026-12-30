@@ -12,7 +12,6 @@ locking, and migration behavior.
 - Apply all migrations to an empty database.
 - Apply migrations to a representative prior schema.
 - Verify expected constraints and indexes exist.
-- Verify Prisma introspection does not silently remove SQL-managed constraints.
 - Verify rollback or forward-fix procedure for each pre-production migration.
 - Verify seed is repeatable.
 

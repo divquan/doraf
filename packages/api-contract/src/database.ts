@@ -83,6 +83,8 @@ export class TestDatabase {
   }
 
   async drop(): Promise<void> {
+    // Dropping cuts off connections that the server has not finished closing.
+    this.pool.on("error", () => {})
     await this.pool.end()
     await onServer([`DROP DATABASE IF EXISTS ${this.name} WITH (FORCE)`])
   }

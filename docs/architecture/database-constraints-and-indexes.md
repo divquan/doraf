@@ -5,10 +5,9 @@ Last updated: 2026-07-30
 
 ## Implementation rule
 
-Use Prisma schema declarations where they express the invariant completely.
-Use reviewed migration SQL for PostgreSQL check constraints, partial unique
-indexes, deferrable behavior, exclusion constraints, triggers, or specialized
-locking/index behavior.
+Write them in the SQL migrations in `apps/api/migrations`: check constraints,
+partial unique indexes, deferrable behavior, exclusion constraints, triggers, and
+specialized locking or index behavior.
 
 Do not replace a database invariant with UI validation alone.
 
@@ -224,12 +223,10 @@ state reads.
 Do not retry arbitrary external provider calls as part of the database
 transaction retry.
 
-The NestJS order service creates checkouts at serializable isolation with three
-immediate retries, and simultaneous checkouts fail often even with enough stock.
-[ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-chose read-committed with the explicit locks described above for checkout,
-payment acceptance, and withdrawals, and the Go service in `apps/api-go` works
-that way. Each transaction takes its locks in one fixed order: idempotency
+Checkout, payment acceptance, and withdrawals run at read-committed isolation
+with the explicit locks above
+([ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)).
+Each transaction takes its locks in one fixed order: idempotency
 record, product, payment attempt (or refund, or withdrawal), order, reservation,
 vouchers, wallet. Checkout skips vouchers
 that another transaction holds. If too few remain but enough are still for sale,

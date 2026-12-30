@@ -256,6 +256,7 @@
     "route": "GET /v1/agent-auth/session",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -318,6 +319,7 @@
     "route": "GET /v1/agent-auth/onboarding",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -595,6 +597,7 @@
     "route": "POST /v1/agent-auth/logout",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -630,6 +633,7 @@
     "route": "GET /v1/agent-auth/sales-channel",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -705,6 +709,7 @@
     "route": "GET /v1/agent/storefront",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -882,6 +887,7 @@
     "route": "POST /v1/agent-auth/withdrawals/otp",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -953,6 +959,7 @@
     "route": "GET /v1/agent-auth/orders",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -990,6 +997,7 @@
     "route": "GET /v1/agent-auth/sales-summary",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -1011,6 +1019,7 @@
     "route": "GET /v1/agent-auth/prices",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -1055,6 +1064,13 @@
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
+      "total": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
       "today": {
         "orderCount": 0,
         "unitsSold": 0,
@@ -1063,13 +1079,6 @@
         "retailTotalMinor": "0"
       },
       "thisWeek": {
-        "orderCount": 0,
-        "unitsSold": 0,
-        "agentProfitMinor": "0",
-        "platformProfitMinor": "0",
-        "retailTotalMinor": "0"
-      },
-      "total": {
         "orderCount": 0,
         "unitsSold": 0,
         "agentProfitMinor": "0",
@@ -1086,13 +1095,6 @@
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
-      "today": {
-        "orderCount": 0,
-        "unitsSold": 0,
-        "agentProfitMinor": "0",
-        "platformProfitMinor": "0",
-        "retailTotalMinor": "0"
-      },
       "thisWeek": {
         "orderCount": 0,
         "unitsSold": 0,
@@ -1101,6 +1103,13 @@
         "retailTotalMinor": "0"
       },
       "total": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
+      "today": {
         "orderCount": 0,
         "unitsSold": 0,
         "agentProfitMinor": "0",
@@ -1162,6 +1171,7 @@
     "route": "POST /v1/admin/agents/:agentId/suspend",
     "status": 403,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {

@@ -1,12 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { allowed, type Limited } from "../src/limits.ts"
-import {
-  testFinish,
-  testKnownProblem,
-  useWorld,
-  type Order,
-} from "../src/world.ts"
+import { testFinish, useWorld, type Order } from "../src/world.ts"
 
 const world = useWorld("recovery")
 const { hubtel } = world.providers
@@ -76,24 +71,19 @@ test("limits how often one address can try a code", async () => {
   assert.equal(await allowed(world, route, "192.0.2.1"), route[1])
 })
 
-testKnownProblem(
-  world,
-  10,
-  "applies the limit each route asks for",
-  async () => {
-    const limited: Limited[] = [
-      ["recovery request", 5, "POST", "/v1/buyer-recovery/request"],
-      ["recovered vouchers", 20, "GET", "/v1/buyer-recovery/vouchers"],
-    ]
-    const actual: Array<[string, number]> = []
-    for (const route of limited) {
-      actual.push([route[0], await allowed(world, route, "192.0.2.2")])
-    }
-    assert.deepEqual(
-      actual,
-      limited.map(([name, limit]) => [name, limit])
-    )
+test("applies the limit each route asks for", async () => {
+  const limited: Limited[] = [
+    ["recovery request", 5, "POST", "/v1/buyer-recovery/request"],
+    ["recovered vouchers", 20, "GET", "/v1/buyer-recovery/vouchers"],
+  ]
+  const actual: Array<[string, number]> = []
+  for (const route of limited) {
+    actual.push([route[0], await allowed(world, route, "192.0.2.2")])
   }
-)
+  assert.deepEqual(
+    actual,
+    limited.map(([name, limit]) => [name, limit])
+  )
+})
 
 testFinish(world)

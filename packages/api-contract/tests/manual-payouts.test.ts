@@ -9,7 +9,7 @@ import {
   type Agent,
 } from "../src/world.ts"
 
-/** Payouts that an administrator starts. Only the Go API has them. */
+/** Payouts that an administrator starts. */
 const world = useWorld("manual-payouts")
 
 const payout = {

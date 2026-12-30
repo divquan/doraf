@@ -6,7 +6,6 @@ import {
   accepted,
   NO_ID,
   testFinish,
-  testKnownProblem,
   useWorld,
   type Administrator,
   type Agent,
@@ -112,7 +111,7 @@ test("never pays another number than the registered one", async () => {
   )
 })
 
-testKnownProblem(world, 16, "a wrong network is a bad request", async () => {
+test("a wrong network is a bad request", async () => {
   const statuses: number[] = []
   for (const action of ["/validate", ""]) {
     const send = async (body: object) => {
@@ -155,12 +154,6 @@ function act(id: string, action: string, body: object = {}) {
   return world.api.post(`${admin}/${id}/${action}`, body, {
     token: administrator.token,
   })
-}
-
-/** The NestJS API adds the hold when it is asked to do the same thing twice. */
-function again(response: ApiResponse): ApiResponse {
-  delete response.body.hold
-  return response
 }
 
 /** What an administrator sees of one withdrawal. */
@@ -291,7 +284,7 @@ test("records a manual payout", async () => {
     await act(id, "mark-paid", { confirmedNetAmountMinor: "1000" })
   )
   world.check("mark paid", await act(id, "mark-paid", payment))
-  world.check("mark paid twice", again(await act(id, "mark-paid", payment)))
+  world.check("mark paid twice", await act(id, "mark-paid", payment))
 
   const second = await requested()
   accepted(
@@ -305,7 +298,7 @@ test("records a manual payout", async () => {
     await act(second, "mark-paid", payment)
   )
   world.check("cancel", await act(second, "cancel", { reason: "Not sent" }))
-  world.check("cancel twice", again(await act(second, "cancel")))
+  world.check("cancel twice", await act(second, "cancel"))
   world.check("cancel a paid withdrawal", await act(id, "cancel"))
   world.check("cancel nothing", await act(NO_ID, "cancel"))
   world.checkValue("wallet after manual payouts", await balance())
@@ -412,75 +405,60 @@ test("a second agent, whose phone has not asked for many codes", async () => {
   )
 })
 
-testKnownProblem(
-  world,
-  16,
-  "a wrong merchant code is a bad request",
-  async () => {
-    paystack.nextTransferStatus = "otp"
-    const id = await requested()
-    accepted(await act(id, "approve", { reason: "Looks right" }))
-    await world.settle()
-    paystack.nextTransferStatus = "pending"
-    const response = await act(id, "finalize-transfer", { otp: "000000" })
-    assert.equal(response.status, 400)
-  }
-)
+test("a wrong merchant code is a bad request", async () => {
+  paystack.nextTransferStatus = "otp"
+  const id = await requested()
+  accepted(await act(id, "approve", { reason: "Looks right" }))
+  await world.settle()
+  paystack.nextTransferStatus = "pending"
+  const response = await act(id, "finalize-transfer", { otp: "000000" })
+  assert.equal(response.status, 400)
+})
 
-testKnownProblem(
-  world,
-  17,
-  "money goes to the account that was approved",
-  async () => {
-    const save = async (network: string) =>
-      accepted(
-        await world.api.post(
-          `${wallet}/payout-destination`,
-          { network },
-          { token: agent.token }
-        )
+test("money goes to the account that was approved", async () => {
+  const save = async (network: string) =>
+    accepted(
+      await world.api.post(
+        `${wallet}/payout-destination`,
+        { network },
+        { token: agent.token }
       )
-    const before = await world.db.value<string>(
-      `SELECT recipient_code FROM transfer_recipient
+    )
+  const before = await world.db.value<string>(
+    `SELECT recipient_code FROM transfer_recipient
        WHERE active AND agent_id = $1`,
-      [agent.id]
-    )
-    const id = await requested()
-    await save("TELECEL")
-    accepted(await act(id, "approve", { reason: "Looks right" }))
-    await world.settle()
-    await save("MTN")
-    assert.equal(
-      await world.db.value(
-        "SELECT recipient_code FROM transfer_attempt WHERE withdrawal_id = $1",
-        [id]
-      ),
-      before
-    )
-  }
-)
+    [agent.id]
+  )
+  const id = await requested()
+  await save("TELECEL")
+  accepted(await act(id, "approve", { reason: "Looks right" }))
+  await world.settle()
+  await save("MTN")
+  assert.equal(
+    await world.db.value(
+      "SELECT recipient_code FROM transfer_attempt WHERE withdrawal_id = $1",
+      [id]
+    ),
+    before
+  )
+})
 
-testKnownProblem(
-  world,
-  11,
-  "an agent with a long name can withdraw",
-  async () => {
-    const { token } = agent
-    const save = async (accountName: string) => {
-      paystack.accountName = accountName
-      accepted(
-        await world.api.post(
-          `${wallet}/payout-destination`,
-          { network: "MTN" },
-          { token }
-        )
+test("an agent with a long name can withdraw", async () => {
+  const { token } = agent
+  const save = async (accountName: string) => {
+    paystack.accountName = accountName
+    accepted(
+      await world.api.post(
+        `${wallet}/payout-destination`,
+        { network: "MTN" },
+        { token }
       )
-    }
-    await save("AKOSUA SERWAA BOATENG")
-    const response = await withdraw("1000", await world.withdrawalToken(agent))
-    await save("AMA MENSAH")
-    assert.equal(response.status, 201)
+    )
   }
-)
+  await save("AKOSUA SERWAA BOATENG")
+  const response = await withdraw("1000", await world.withdrawalToken(agent))
+  await save("AMA MENSAH")
+  assert.equal(response.status, 201)
+})
 
 testFinish(world)

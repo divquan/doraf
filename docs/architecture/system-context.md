@@ -1,19 +1,14 @@
 # System context and application architecture
 
 Status: Accepted direction  
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Architecture style
 
-Dashchecker starts as a modular monolith. Business capabilities are separated into
-NestJS modules with explicit ownership and interfaces, but they deploy as one
-API codebase plus a worker process.
-
-> **Accepted change:** [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-> will replace the NestJS API and the separate worker with one Go process that
-> serves HTTP, dispatches the outbox, and runs scheduled work. Module ownership,
-> the web applications, and the trust boundaries below do not change. This
-> page describes the code that runs today.
+Dashchecker is a modular monolith. Business capabilities are Go packages with
+explicit ownership and interfaces, and they deploy as one process that serves
+HTTP, does background work, and runs scheduled work
+([ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)).
 
 Microservices are not an MVP goal. A module is extracted only when measured
 scale, security isolation, failure isolation, or team ownership justifies the
@@ -21,18 +16,18 @@ operational cost.
 
 ## Deployable applications
 
-### Agent web
+### Storefront
 
-`apps/agent` is the Next.js application for:
+`apps/storefront` is the Next.js application for buyers:
 
 - public agent-attributed storefronts,
 - guest web checkout,
-- payment status and retry,
-- buyer voucher recovery, and
-- the authenticated agent portal.
+- payment status and retry, and
+- buyer voucher recovery.
 
-Public and authenticated routes share visual primitives but have separate
-authorization and data-exposure rules.
+### Agent web
+
+`apps/agent` is the Next.js application for the authenticated agent portal.
 
 ### Administration web
 
@@ -47,7 +42,7 @@ authorization and data-exposure rules.
 
 ### API
 
-`apps/api` is the NestJS application that owns:
+`apps/api` is the Go service that owns:
 
 - authentication and authorization,
 - product and financial business rules,
@@ -56,69 +51,49 @@ authorization and data-exposure rules.
 - provider integrations and webhooks,
 - administration commands,
 - audit records, and
-- query APIs for both web applications.
+- query APIs for the web applications.
 
 The Next.js applications do not independently calculate prices, balances,
 payment outcomes, inventory allocation, or permissions.
 
-### Worker
-
-A separately running worker is built from the API codebase and uses the same
-domain modules and database.
-
-It processes:
+The same process also does the work that must not hold up a request:
 
 - transactional outbox records,
 - SMS and email delivery,
-- payment verification,
-- transfer reconciliation,
-- reservation expiry,
-- notifications,
-- export generation,
-- continuous integrity checks, and
-- daily reconciliation.
-
-API request processes do not perform long-running provider work inline.
+- payment, transfer, and refund checks with Paystack,
+- scheduled prices, and
+- the daily integrity check.
 
 ## Supporting infrastructure
 
 - PostgreSQL — canonical transactional and reporting source records
-- Durable queue — job dispatch, retry scheduling, and worker coordination
 - Private object storage — complaint evidence and generated exports
 - Key and secret management — voucher encryption and provider credentials
 - Central observability — structured safe logs, metrics, traces, and alerts
 
-The current lean baseline uses Supabase for PostgreSQL only. Google Cloud
-provides private object storage, Cloud Run, Cloud Tasks, Pub/Sub, Secret
-Manager, and Cloud Logging. Voucher key wrapping uses the application-held
+The current lean baseline uses Supabase for PostgreSQL only, one small server for
+the API, and Google Cloud for private object storage. Voucher key wrapping uses the application-held
 master-key design in ADR-0012. See
 [Lean Supabase and Google Cloud infrastructure](lean-infrastructure-and-costs.md).
-The earlier AWS baseline is superseded. Specific SMS and email providers remain
-open.
+SMS goes through Hubtel and email through Loops.
 
 ## Context diagram
 
 ```mermaid
 flowchart LR
+    Buyer[Guest Buyer] --> Storefront
     Agent[Agent] --> AgentWeb[Agent Web]
-    Buyer[Guest Buyer] --> AgentWeb
     Admin[Administrator] --> AdminWeb[Admin Web]
     Support[Support] --> AdminWeb
 
-    AgentWeb --> API[NestJS API]
+    Storefront --> API[Go API]
+    AgentWeb --> API
     AdminWeb --> API
 
     API --> DB[(PostgreSQL)]
-    API --> Queue[Durable Queue]
-    Worker[Worker] --> Queue
-    Worker --> DB
-    API --> Storage[Private Object Storage]
-    Worker --> Storage
-
-    API <--> Paystack[Paystack]
-    Worker <--> Paystack
-    Worker --> SMS[SMS Provider]
-    Worker --> Email[Email Provider]
+    API <--> Paystack
+    API --> Hubtel[Hubtel SMS]
+    API --> Loops[Loops email]
 ```
 
 ## Trust boundaries
@@ -127,8 +102,6 @@ flowchart LR
 - Provider webhooks are untrusted until authenticated and matched to expected
   records.
 - Next.js applications cannot bypass API authorization.
-- Worker jobs are untrusted inputs until their source, type, and idempotency are
-  validated.
 - Object-storage links are private and short-lived.
 - Support and Administrator access is least privilege and audited.
 - Database access does not imply permission to decrypt voucher secrets.

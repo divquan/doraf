@@ -50,8 +50,6 @@ test("reports on sales", async () => {
   await world.placeOrder(agent, productId, 2)
   await world.settle()
   const overview = await world.api.get(`${base}/overview`, as(administrator))
-  // Some events of the NestJS API wait forever: that is problem 5.
-  delete overview.body.operations.pendingOutboxCount
   world.check("overview", overview)
   await world.running.runJob("invariant-audit")
 })
@@ -97,23 +95,6 @@ test("finds broken books and stuck work", async () => {
     0
   )
   accepted(await world.api.get(`${base}/overview`, as(administrator)))
-})
-
-test("the lease recovery job frees stuck work by itself", async () => {
-  await world.db.query(
-    `INSERT INTO outbox_event
-       (event_type, aggregate_type, aggregate_id, aggregate_version, state,
-        claim_token, claimed_at, lease_until, attempt_count)
-     VALUES ('AGENT_RETAIL_PRICE_SET', 'AGENT_PRODUCT_PRICE', $1, 1, 'CLAIMED',
-             $2, now() - interval '1 hour', now() - interval '50 minutes', 1)`,
-    [randomUUID(), randomUUID()]
-  )
-  await world.running.runJob("lease-recovery")
-  await world.db.query(
-    "UPDATE outbox_event SET available_at = now() WHERE state = 'PENDING'"
-  )
-  await world.running.runJob("outbox-repair")
-  await world.settle()
 })
 
 testFinish(world)

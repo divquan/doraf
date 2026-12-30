@@ -8,13 +8,11 @@ This baseline supersedes the AWS-first MVP baseline in
 It prioritizes scale-to-zero services and a very low pilot cost while preserving
 PostgreSQL and the confirmed transaction model.
 
-> **Accepted change:** [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-> will run the API, asynchronous work, and scheduled work in one container on
-> a small always-on server, and keep API secrets in files on that server. The
-> API, asynchronous execution, scheduling, secrets, and logging rows below will
-> no longer apply to the API. Supabase, the web applications, and Cloud Storage
-> stay. Do not provision new Google Cloud resources
-> for the API.
+> **Changed by [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md):**
+> the API, its background work, and its scheduled work are one container on a
+> small always-on server, and its secrets are files on that server. The API,
+> asynchronous execution, scheduling, secrets, and logging rows below no longer
+> apply to it. Supabase, the web applications, and Cloud Storage do.
 
 ## Service allocation
 

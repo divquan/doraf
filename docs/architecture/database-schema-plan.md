@@ -3,6 +3,10 @@
 Status: Accepted implementation plan  
 Last updated: 2026-07-30
 
+> The Prisma schema was replaced by the SQL files in `apps/api/migrations`
+> ([ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)).
+> The rules here still apply.
+
 This plan translates the logical model into PostgreSQL and Prisma. It does not
 authorize weakening a confirmed business invariant merely because Prisma cannot
 express it directly.

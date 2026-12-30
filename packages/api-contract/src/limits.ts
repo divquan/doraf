@@ -1,3 +1,4 @@
+import { callerHeaders } from "./api.ts"
 import type { World } from "./world.ts"
 
 export type Limited = [
@@ -13,7 +14,7 @@ export async function allowed(
   [, , method, path]: Limited,
   ip: string
 ): Promise<number> {
-  const headers = world.target.directCallerHeaders(ip)
+  const headers = callerHeaders(ip)
   const body = method === "POST" ? {} : undefined
   for (let count = 0; count < 40; count += 1) {
     const response = await world.api.call(method, path, { body, headers })

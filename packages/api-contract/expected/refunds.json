@@ -3,6 +3,7 @@
     "route": "GET /v1/admin/refunds",
     "status": 200,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": []
@@ -11,6 +12,7 @@
     "route": "GET /v1/admin/refunds",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -23,6 +25,7 @@
     "route": "GET /v1/admin/orders/fulfillment-exceptions",
     "status": 200,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": []
@@ -31,6 +34,7 @@
     "route": "GET /v1/admin/orders/fulfillment-exceptions",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -59,6 +63,7 @@
     "route": "POST /v1/admin/refunds/:refundId/approve",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -75,6 +80,7 @@
     "route": "POST /v1/admin/refunds/:refundId/approve",
     "status": 404,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -87,6 +93,7 @@
     "route": "POST /v1/admin/refunds/:refundId/approve",
     "status": 403,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -96,10 +103,10 @@
     }
   },
   "refund request": {
-    "transaction": "<payment:1>",
     "amount": "1500",
     "currency": "GHS",
-    "merchant_note": "dashchecker-refund-<uuid:1>"
+    "merchant_note": "dashchecker-refund-<uuid:1>",
+    "transaction": "<payment:1>"
   },
   "refund submitted": [
     {
@@ -115,6 +122,7 @@
     "route": "POST /v1/admin/refunds/:refundId/approve",
     "status": 409,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -193,6 +201,7 @@
     "route": "POST /v1/admin/orders/fulfillment-exceptions/:orderId/refund-request",
     "status": 409,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -205,6 +214,7 @@
     "route": "POST /v1/admin/orders/fulfillment-exceptions/:orderId/refund-request",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {

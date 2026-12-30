@@ -4,14 +4,13 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
+import { callerHeaders, startApi, type RunningApi } from "./api.ts"
 import { Passkey } from "./authenticator.ts"
 import { ApiClient, type ApiResponse, type CallOptions } from "./client.ts"
 import { TestDatabase } from "./database.ts"
 import { Expected } from "./golden.ts"
 import { RELYING_PARTY } from "./keys.ts"
 import { FakeProviders, type ProviderRoutes } from "./providers.ts"
-import type { RunningApi } from "./target.ts"
-import { selectedTarget } from "./targets/index.ts"
 
 export const NO_ID = "00000000-0000-4000-8000-000000000000"
 
@@ -42,7 +41,6 @@ export interface Order {
  */
 export class World {
   readonly providers = new FakeProviders()
-  readonly target = selectedTarget()
   api!: ApiClient
   running!: RunningApi
   providerRoutes!: ProviderRoutes
@@ -61,14 +59,12 @@ export class World {
   async start(): Promise<void> {
     this.db = await TestDatabase.create()
     this.providerRoutes = await this.providers.start()
-    this.running = await this.target.start({
+    this.running = await startApi({
       databaseUrl: this.db.url,
       providers: this.providerRoutes,
       logFile: this.logFile,
     })
-    this.api = new ApiClient(this.running.url, (ip) =>
-      this.target.directCallerHeaders(ip)
-    )
+    this.api = new ApiClient(this.running.url, callerHeaders)
   }
 
   async stop(): Promise<void> {
@@ -97,7 +93,7 @@ export class World {
         `${name}: ${response.route} returned ${response.status}\n${log.join("\n")}`
       )
     }
-    this.expected.matchResponse(name, response)
+    this.expected.match(name, response)
     return response
   }
 
@@ -370,8 +366,6 @@ export class World {
         token: agent.token,
       })
     )
-    // Reads the last message whoever it went to, because problem 8 sends it to
-    // an empty number.
     const { Content } = this.providers.hubtel.requests.at(-1)!.body as {
       Content: string
     }
@@ -391,9 +385,9 @@ export class World {
   // --- Background work -----------------------------------------------------
 
   /**
-   * Waits until no outbox event is due. Runs the repair job when something is
-   * still waiting after a second, because the current API can miss one
-   * (problem 4). Event types without a consumer are ignored (problem 5).
+   * Waits until the API has done all the background work that is due. A test
+   * that changes times or events in the database makes work due without the API
+   * knowing, so the repair job then helps after a second.
    */
   async settle(): Promise<void> {
     const started = Date.now()
@@ -451,10 +445,7 @@ export class World {
   private dueEvents(): Promise<object[]> {
     return this.db.query(
       `SELECT event_type, state, last_error FROM outbox_event
-       WHERE state NOT IN ('DISPATCHED', 'FAILED') AND available_at <= now()
-         AND event_type NOT IN
-           ('REFUND_APPROVAL_REQUIRED', 'PAID_ORDER_INVENTORY_EXCEPTION',
-            'AGENT_RETAIL_PRICE_CLAMPED')`
+       WHERE state NOT IN ('DISPATCHED', 'FAILED') AND available_at <= now()`
     )
   }
 }
@@ -471,34 +462,6 @@ export function useWorld(name: string): World {
 export function testFinish(world: World): void {
   test("matches every expected result and keeps secrets out of the logs", () =>
     world.finish())
-}
-
-/**
- * A test for a problem listed in plans/005-rewrite-api-in-go.md. It must fail
- * on a target that still has the problem and pass on every other, so a fix
- * cannot go unnoticed.
- */
-export function testKnownProblem(
-  world: World,
-  problem: number,
-  name: string,
-  body: () => Promise<void>
-): void {
-  const known = world.target.knownProblems.has(problem)
-  test(`${name} [problem ${problem}${known ? ", expected failure" : ""}]`, async (context) => {
-    if (!known) return body()
-    try {
-      await body()
-    } catch (error) {
-      if (!(error instanceof assert.AssertionError)) throw error
-      const reason = error.message.replace(/\s+/g, " ").slice(0, 200)
-      context.diagnostic(`Problem ${problem}, still broken: ${reason}`)
-      return
-    }
-    assert.fail(
-      `Problem ${problem} no longer happens. Remove it from knownProblems.`
-    )
-  })
 }
 
 export function accepted(response: ApiResponse): ApiResponse {

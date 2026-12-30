@@ -33,14 +33,7 @@ export function normalize(value: unknown): unknown {
   const counts = new Map<string, number>()
   const replace = (text: string): string => {
     if (TIME.test(text)) return "<time>"
-    // The NestJS API says this in two ways.
     let result = text
-      .replace("must match /\\S/ regular expression", "must not be blank")
-      // It also passes on what its JSON parser said.
-      .replace(
-        /^Expected property name .* in JSON at .*$/,
-        "The request body is not a valid JSON object"
-      )
     for (const [name, pattern] of VARYING) {
       result = result.replace(pattern, (match) => {
         const known = seen.get(match)
@@ -80,22 +73,6 @@ export class Expected {
       !recording && existsSync(this.file)
         ? (JSON.parse(readFileSync(this.file, "utf8")) as typeof this.saved)
         : {}
-  }
-
-  /**
-   * A response may forbid caching where the recorded one did not. When there is
-   * nothing, NestJS sends an empty body and Go sends the JSON value null.
-   */
-  matchResponse(
-    name: string,
-    response: { headers: Record<string, string>; body: unknown }
-  ): void {
-    if (response.body === null) delete response.headers["content-type"]
-    const saved = this.saved[name] as typeof response | undefined
-    const { "cache-control": caching, ...headers } = response.headers
-    const stricter =
-      caching === "no-store" && saved && !saved.headers["cache-control"]
-    this.match(name, stricter ? { ...response, headers } : response)
   }
 
   match(name: string, value: unknown): void {

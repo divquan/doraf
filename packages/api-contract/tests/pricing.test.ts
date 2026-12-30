@@ -4,7 +4,6 @@ import {
   idempotent,
   NO_ID,
   testFinish,
-  testKnownProblem,
   useWorld,
   type Administrator,
   type Agent,
@@ -283,24 +282,19 @@ test("schedules a price for later", async () => {
   )
 })
 
-testKnownProblem(
-  world,
-  14,
-  "says so when another price already starts later",
-  async () => {
-    const { status } = await world.api.post(
-      `/v1/admin/products/${productId}/pricing-policies`,
-      {
-        basePriceMinor: 1200,
-        maximumRetailPriceMinor: 2200,
-        effectiveFrom: minutes(30),
-        reason: "In between",
-      },
-      { token: administrator.token, headers: idempotent() }
-    )
-    assert.equal(status, 409)
-  }
-)
+test("says so when another price already starts later", async () => {
+  const { status } = await world.api.post(
+    `/v1/admin/products/${productId}/pricing-policies`,
+    {
+      basePriceMinor: 1200,
+      maximumRetailPriceMinor: 2200,
+      effectiveFrom: minutes(30),
+      reason: "In between",
+    },
+    { token: administrator.token, headers: idempotent() }
+  )
+  assert.equal(status, 409)
+})
 
 test("audit trail and events", async () => {
   world.checkValue(

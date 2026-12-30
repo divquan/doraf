@@ -68,10 +68,10 @@
   "payment request": {
     "path": "/transaction/initialize",
     "body": {
+      "reference": "<payment:1>",
       "email": "233241234567@guests.contract.test",
       "amount": "3000",
-      "currency": "GHS",
-      "reference": "<payment:1>"
+      "currency": "GHS"
     }
   },
   "checkout repeated with the same key": {
@@ -456,6 +456,7 @@
     "route": "POST /v1/payments/paystack/webhook",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -1671,6 +1672,7 @@
     "route": "GET /v1/admin/orders",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -1741,6 +1743,13 @@
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
+      "total": {
+        "orderCount": 5,
+        "unitsSold": 6,
+        "agentProfitMinor": "3000",
+        "platformProfitMinor": "6000",
+        "retailTotalMinor": "9000"
+      },
       "today": {
         "orderCount": 0,
         "unitsSold": 0,
@@ -1754,13 +1763,6 @@
         "agentProfitMinor": "0",
         "platformProfitMinor": "0",
         "retailTotalMinor": "0"
-      },
-      "total": {
-        "orderCount": 5,
-        "unitsSold": 6,
-        "agentProfitMinor": "3000",
-        "platformProfitMinor": "6000",
-        "retailTotalMinor": "9000"
       }
     }
   },

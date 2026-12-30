@@ -3,6 +3,7 @@
     "route": "GET /v1/admin/products/pricing",
     "status": 200,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -46,6 +47,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 201,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -69,6 +71,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 409,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -81,6 +84,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -93,6 +97,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -105,6 +110,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -117,6 +123,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -131,6 +138,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -145,6 +153,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -161,6 +170,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 404,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -173,6 +183,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 403,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -185,6 +196,7 @@
     "route": "GET /v1/admin/products/pricing",
     "status": 200,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -239,6 +251,7 @@
     "route": "GET /v1/admin/products/pricing",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -251,6 +264,7 @@
     "route": "POST /v1/admin/products/:productId/status",
     "status": 201,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -264,6 +278,7 @@
     "route": "POST /v1/admin/products/:productId/status",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -278,6 +293,7 @@
     "route": "POST /v1/admin/products/:productId/status",
     "status": 404,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -290,6 +306,7 @@
     "route": "POST /v1/admin/products/:productId/status",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -302,6 +319,7 @@
     "route": "POST /v1/admin/products/:productId/status",
     "status": 201,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -469,6 +487,7 @@
     "route": "POST /v1/admin/products/:productId/agent-overrides/:agentId",
     "status": 201,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -493,6 +512,7 @@
     "route": "POST /v1/admin/products/:productId/agent-overrides/:agentId",
     "status": 404,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -505,6 +525,7 @@
     "route": "POST /v1/admin/products/:productId/agent-overrides/:agentId",
     "status": 400,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -602,6 +623,7 @@
     "route": "GET /v1/admin/agents/:agentId/pricing-overrides",
     "status": 401,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -695,6 +717,7 @@
     "route": "POST /v1/admin/products/:productId/pricing-policies",
     "status": 201,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
@@ -718,6 +741,7 @@
     "route": "GET /v1/admin/products/pricing",
     "status": 200,
     "headers": {
+      "cache-control": "no-store",
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
