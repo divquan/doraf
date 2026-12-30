@@ -21,7 +21,7 @@ import (
 
 // reservedSlugs could be mistaken for Dashchecker itself.
 var reservedSlugs = []string{
-	"www", "app", "api", "admin", "auth", "dashboard", "recover", "static", "assets", "waec",
+	"www", "app", "api", "admin", "agent", "auth", "dashboard", "recover", "static", "assets", "waec",
 	"bece", "wassce", "dashchecker", "paystack", "support", "official", "help",
 }
 

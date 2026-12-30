@@ -518,7 +518,10 @@ if there is no answer:
 1. Where does PostgreSQL live? Default: Supabase, with the server in a nearby
    region. Needed before Plan 005 Phase 2.
 2. Who handles HTTPS? Default: the Go binary. Needed before Phase 2.
-3. Where do the web applications run? Default: unchanged. Needed before Phase 3.
+3. Where do the web applications run? Default: unchanged, which is Cloud Run.
+   Shops are subdomains, and that needs a load balancer on Cloud Run, so
+   [Hosting Dashchecker](../hosting.md) proposes a Next.js host instead. Needed
+   before the sandbox run.
 4. Who receives failure alerts, and how? Default: email to one owner, which is
    built but needs an address and a template. Until then, only the logs. Needed
    before Phase 7.

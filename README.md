@@ -13,5 +13,5 @@ store. Buyers pay with Mobile Money and get their vouchers by SMS at once.
 | `packages/api-contract` | Tests that use the API from outside, as an app does |                       |
 
 Start with [local development](docs/development.md). Product rules and decisions
-are in [docs](docs/README.md), and going live is in the
-[deployment to-do](docs/planning/deployment-todo.md).
+are in [docs](docs/README.md). To host it, read
+[Hosting Dashchecker](docs/hosting.md).

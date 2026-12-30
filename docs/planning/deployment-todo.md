@@ -3,7 +3,7 @@
 Status: Open. The service is ready; the server and provider accounts are not.
 Last updated: 2026-12-30
 
-The commands are in the [API README](../../apps/api/README.md#run-it-on-a-server).
+[Hosting Dashchecker](../hosting.md) explains the whole setup. The commands are in the [API README](../../apps/api/README.md#run-it-on-a-server).
 Everything here was rehearsed with the real image and stand-in providers, except
 where an item says otherwise.
 
@@ -11,7 +11,8 @@ where an item says otherwise.
 
 - [ ] A server with 1 CPU and 512 MB of memory or more, near the database, with
       ports 80 and 443 open and Docker installed. The API is limited to 64 MB.
-- [ ] A domain for the API, and one for each web app.
+- [ ] A domain for the API, and one for each web app. The storefront also needs
+      every subdomain, with a wildcard certificate.
 - [ ] An empty PostgreSQL 17 database. Use a direct or session connection, not a
       transaction pooler.
 - [ ] New keys, and two copies of them away from the server and away from the

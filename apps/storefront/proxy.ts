@@ -18,7 +18,7 @@ function getRootDomain(hostHeader: string): string {
       const url = new URL(
         envUrl.startsWith("http") ? envUrl : `https://${envUrl}`
       )
-      return url.hostname
+      return url.hostname.replace(/^www\./, "")
     } catch {
       // fall through to host parsing
     }

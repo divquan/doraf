@@ -28,6 +28,7 @@ marked **Assumption** must be validated before they become requirements.
 ## Implementation entry points
 
 - [Local development with Docker Compose](development.md)
+- [Hosting Dashchecker](hosting.md)
 - [Design system](design/design-system.md)
 - [System context](architecture/system-context.md)
 - [Logical data model](architecture/data-model.md)
