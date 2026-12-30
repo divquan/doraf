@@ -69,7 +69,7 @@ export class WithdrawalsService {
         async (tx) => {
           const agent = await tx.agent.findUnique({
             where: { id: input.agentId },
-            select: { status: true, phoneMask: true },
+            select: { status: true, phoneFingerprint: true },
           });
           if (!agent || agent.status !== 'ACTIVE') {
             throw new ForbiddenException(
@@ -131,7 +131,11 @@ export class WithdrawalsService {
               'Withdrawal verification was already used',
             );
           const activeRecipient = await tx.transferRecipient.findFirst({
-            where: { agentId: input.agentId, active: true },
+            where: {
+              agentId: input.agentId,
+              active: true,
+              phoneFingerprint: agent.phoneFingerprint,
+            },
             select: {
               id: true,
               network: true,
@@ -889,8 +893,16 @@ export class WithdrawalsService {
   }
 
   async getPayoutDestination(agentId: string) {
+    const agent = await this.prisma.agent.findUniqueOrThrow({
+      where: { id: agentId },
+      select: { phoneFingerprint: true },
+    });
     const activeRecipient = await this.prisma.transferRecipient.findFirst({
-      where: { agentId, active: true },
+      where: {
+        agentId,
+        active: true,
+        phoneFingerprint: agent.phoneFingerprint,
+      },
       select: {
         id: true,
         network: true,
@@ -909,50 +921,49 @@ export class WithdrawalsService {
     };
   }
 
-  async validatePayoutDestination(
-    agentId: string,
-    input: { network: string; accountNumber: string },
-  ) {
+  async validatePayoutDestination(agentId: string, input: { network: string }) {
     const agent = await this.prisma.agent.findUnique({
       where: { id: agentId },
-      select: { status: true },
+      select: { status: true, phoneCiphertext: true, phoneMask: true },
     });
     if (!agent || agent.status !== 'ACTIVE') {
       throw new ForbiddenException('Agent account is not active');
     }
     const resolved = await this.payments.resolveAccount({
-      accountNumber: input.accountNumber,
+      accountNumber: this.phones.decrypt(agent.phoneCiphertext),
       network: input.network,
     });
-    const protectedPhone = this.phones.protect(input.accountNumber);
     return {
       network: input.network,
-      accountNumberMask: protectedPhone.mask,
+      accountNumberMask: agent.phoneMask,
       accountName: resolved.accountName,
     };
   }
 
-  async savePayoutDestination(
-    agentId: string,
-    input: { network: string; accountNumber: string },
-  ) {
+  async savePayoutDestination(agentId: string, input: { network: string }) {
     const agent = await this.prisma.agent.findUnique({
       where: { id: agentId },
-      select: { status: true, name: true },
+      select: {
+        status: true,
+        phoneCiphertext: true,
+        phoneFingerprint: true,
+        phoneMask: true,
+      },
     });
     if (!agent || agent.status !== 'ACTIVE') {
       throw new ForbiddenException('Agent account is not active');
     }
+    // Payouts only ever go to the number the agent registered with.
+    const registeredNumber = this.phones.decrypt(agent.phoneCiphertext);
     const resolved = await this.payments.resolveAccount({
-      accountNumber: input.accountNumber,
+      accountNumber: registeredNumber,
       network: input.network,
     });
     const recipient = await this.payments.createMobileMoneyRecipient({
       name: resolved.accountName,
-      phone: input.accountNumber,
+      phone: registeredNumber,
       network: input.network,
     });
-    const protectedPhone = this.phones.protect(input.accountNumber);
 
     await this.prisma.$transaction([
       this.prisma.transferRecipient.updateMany({
@@ -964,9 +975,9 @@ export class WithdrawalsService {
           agentId,
           network: input.network,
           accountName: resolved.accountName,
-          phoneCiphertext: Uint8Array.from(protectedPhone.ciphertext),
-          phoneFingerprint: Uint8Array.from(protectedPhone.fingerprint),
-          phoneMask: protectedPhone.mask,
+          phoneCiphertext: Uint8Array.from(agent.phoneCiphertext),
+          phoneFingerprint: Uint8Array.from(agent.phoneFingerprint),
+          phoneMask: agent.phoneMask,
           recipientCode: recipient.recipientCode,
           active: true,
         },
@@ -976,7 +987,7 @@ export class WithdrawalsService {
     return {
       network: input.network,
       accountName: resolved.accountName,
-      phoneMask: protectedPhone.mask,
+      phoneMask: agent.phoneMask,
     };
   }
 
@@ -993,6 +1004,7 @@ export class WithdrawalsService {
     const activeRecipient = await this.prisma.transferRecipient.findFirst({
       where: {
         agentId: withdrawal.agent.id,
+        phoneFingerprint: Uint8Array.from(withdrawal.agent.phoneFingerprint),
         active: true,
       },
       select: { id: true, recipientCode: true },

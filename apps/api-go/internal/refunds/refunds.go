@@ -59,7 +59,7 @@ type order struct {
 	PublicReference string `json:"publicReference"`
 }
 
-type waiting struct {
+type listed struct {
 	ID               string         `json:"id"`
 	OrderID          string         `json:"orderId"`
 	PaymentAttemptID string         `json:"paymentAttemptId"`
@@ -68,20 +68,24 @@ type waiting struct {
 	Reason           string         `json:"reason"`
 	State            string         `json:"state"`
 	RequestedAt      time.Time      `json:"requestedAt"`
+	UpdatedAt        time.Time      `json:"updatedAt"`
+	LastError        *string        `json:"lastError"`
 	SafeMetadata     jsontext.Value `json:"safeMetadata"`
 	Order            order          `json:"order"`
+	PaymentReference string         `json:"paymentReference"`
 }
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request, _ identity.Staff) error {
-	rows, err := s.queries.ListRefunds(r.Context())
+	rows, err := s.queries.ListRefunds(r.Context(), r.URL.Query().Get("all") == "true")
 	if err != nil {
 		return err
 	}
-	refunds := make([]waiting, len(rows))
+	refunds := make([]listed, len(rows))
 	for index, row := range rows {
-		refunds[index] = waiting{
+		refunds[index] = listed{
 			row.ID, row.OrderID, row.PaymentAttemptID, row.AmountMinor, row.Currency, row.Reason, row.State,
-			row.RequestedAt, row.SafeMetadata, order{row.PublicReference},
+			row.RequestedAt, row.UpdatedAt, row.LastError, row.SafeMetadata, order{row.PublicReference},
+			row.PaymentReference,
 		}
 	}
 	return httpx.JSON(w, http.StatusOK, refunds)

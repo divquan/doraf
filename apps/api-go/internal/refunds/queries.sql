@@ -1,10 +1,16 @@
 -- name: ListRefunds :many
--- The ones that need an administrator: new, or failed and worth another try.
+-- First the ones that need an administrator, longest waiting first: new, or
+-- failed and worth another try. Then, if asked for, all others.
 SELECT r.id, r.order_id, r.payment_attempt_id, r.amount_minor::text AS amount_minor, r.currency,
-  r.reason, r.state, r.requested_at, r.safe_metadata, o.public_reference
-FROM refund r JOIN "order" o ON o.id = r.order_id
-WHERE r.state IN ('REQUESTED', 'FAILED')
-ORDER BY r.requested_at, r.id;
+  r.reason, r.state, r.requested_at, r.updated_at, r.last_error, r.safe_metadata,
+  o.public_reference, a.provider_reference AS payment_reference
+FROM refund r
+JOIN "order" o ON o.id = r.order_id
+JOIN payment_attempt a ON a.id = r.payment_attempt_id
+WHERE r.state IN ('REQUESTED', 'FAILED') OR sqlc.arg(everything)::boolean
+ORDER BY r.state IN ('REQUESTED', 'FAILED') DESC,
+  CASE WHEN r.state IN ('REQUESTED', 'FAILED') THEN r.requested_at END, r.requested_at DESC, r.id
+LIMIT 200;
 
 -- name: LockRefund :one
 SELECT r.id, r.order_id, r.payment_attempt_id, r.amount_minor, r.currency, r.reason, r.state,

@@ -12,7 +12,11 @@ import (
 )
 
 func (s *Service) summary(w http.ResponseWriter, r *http.Request, agent identity.Agent) error {
-	balance, err := s.queries.GetBalance(r.Context(), agent.ID)
+	return s.showBalance(w, r, agent.ID)
+}
+
+func (s *Service) showBalance(w http.ResponseWriter, r *http.Request, agentID string) error {
+	balance, err := s.queries.GetBalance(r.Context(), agentID)
 	if err != nil {
 		return err
 	}

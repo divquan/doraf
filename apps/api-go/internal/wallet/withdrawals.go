@@ -41,9 +41,9 @@ func (s *Service) withdraw(w http.ResponseWriter, r *http.Request, agent identit
 	if err != nil {
 		return err
 	}
-	amount, err := strconv.ParseInt(body.amount, 10, 64)
-	if err != nil || amount < least || amount > most {
-		return httpx.BadRequest("Withdrawal amount must be between GHS 10.00 and GHS 50,000.00")
+	amount, err := payable(body.amount)
+	if err != nil {
+		return err
 	}
 	if agent.Status != identity.Active {
 		return httpx.Forbidden("This agent cannot request a withdrawal")
@@ -54,19 +54,9 @@ func (s *Service) withdraw(w http.ResponseWriter, r *http.Request, agent identit
 		if err := s.agents.UseWithdrawalToken(ctx, tx, agent.ID, body.token); err != nil {
 			return none, err
 		}
-		// Nobody else can hold money of this wallet until this commits.
-		walletID, err := queries.LockWallet(ctx, agent.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return none, httpx.Conflict("No withdrawable balance is available")
-		} else if err != nil {
-			return none, err
-		}
-		balance, err := queries.GetBalance(ctx, agent.ID)
+		walletID, err := lockFunds(ctx, queries, agent.ID, amount)
 		if err != nil {
 			return none, err
-		}
-		if balance.Ledger-balance.Held < amount+fee {
-			return none, httpx.Conflict("Insufficient withdrawable balance")
 		}
 		to, err := queries.GetDestination(ctx, agent.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -92,6 +82,31 @@ func (s *Service) withdraw(w http.ResponseWriter, r *http.Request, agent identit
 		return err
 	}
 	return httpx.JSON(w, http.StatusCreated, made)
+}
+
+// payable reads an amount that may be paid out.
+func payable(text string) (int64, error) {
+	amount, err := strconv.ParseInt(text, 10, 64)
+	if err != nil || amount < least || amount > most {
+		return 0, httpx.BadRequest("Withdrawal amount must be between GHS 10.00 and GHS 50,000.00")
+	}
+	return amount, nil
+}
+
+// lockFunds makes sure that the wallet can pay an amount and the fee. Nobody
+// else can hold money of this wallet until the transaction ends.
+func lockFunds(ctx context.Context, queries *walletdb.Queries, agentID string, amount int64) (walletID string, err error) {
+	walletID, err = queries.LockWallet(ctx, agentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", httpx.Conflict("No withdrawable balance is available")
+	} else if err != nil {
+		return "", err
+	}
+	balance, err := queries.GetBalance(ctx, agentID)
+	if err == nil && balance.Ledger-balance.Held < amount+fee {
+		err = httpx.Conflict("Insufficient withdrawable balance")
+	}
+	return walletID, err
 }
 
 // change lets an administrator act on one withdrawal, and answers with it.

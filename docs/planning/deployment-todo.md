@@ -22,6 +22,12 @@ task; provider submission and later provider status remain separate states.
 > Scheduler. Do not provision the live resources below. Phase 7 of
 > [Plan 005](../../plans/005-rewrite-api-in-go.md) replaces this list.
 
+## Later, for the Go service
+
+- [ ] Email failure alerts to one owner. The code is ready; it needs
+      `ALERT_EMAIL` and a Loops template. Until then alerts are only in the logs,
+      so check those.
+
 ## F-01 — Scheduled execution
 
 - [x] Packaging: `Dockerfile` (pinned Node 20, non-root, no `.env`/build-arg secrets, frozen lockfile, `db:generate` + `build`) and `cloudbuild.yaml` build all three entrypoints (`dist/main.js`, `dist/task-main.js`, `dist/job-main.js`); local build verified (`pnpm --filter @dashchecker/api build`, `node --check`).

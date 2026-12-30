@@ -58,7 +58,7 @@ export class WalletController {
 
   @Post('payout-destination/validate')
   validatePayoutDestination(
-    @Body() body: { network: string; accountNumber: string },
+    @Body() body: { network: string },
     @CurrentAgentPrincipal() principal: AgentPrincipal,
   ) {
     return this.withdrawals.validatePayoutDestination(principal.agentId, body);
@@ -66,7 +66,7 @@ export class WalletController {
 
   @Post('payout-destination')
   savePayoutDestination(
-    @Body() body: { network: string; accountNumber: string },
+    @Body() body: { network: string },
     @CurrentAgentPrincipal() principal: AgentPrincipal,
   ) {
     return this.withdrawals.savePayoutDestination(principal.agentId, body);

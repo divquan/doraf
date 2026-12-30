@@ -58,7 +58,8 @@ allows future earnings to offset the debt.
 ## Withdrawal destination
 
 MVP withdrawals go only to the agent's registered Ghana Mobile Money number.
-The agent selects its current Mobile Money network. Dashchecker creates or reuses the
+The agent selects its current Mobile Money network and cannot enter a number.
+Dashchecker creates or reuses the
 corresponding Paystack `mobile_money` transfer recipient and stores the returned
 recipient code.
 
@@ -144,6 +145,13 @@ agent sees the same `SUCCESS` outcome and ledger debits regardless of method.
 An Administrator can cancel an `AWAITING_MANUAL_PAYMENT` withdrawal, which
 releases the hold and marks it `CANCELLED`. Manual payout reversals are deferred;
 a confirmed manual payout is terminal (see ADR-0014).
+
+An Administrator can also start a manual payout without a request, for example
+when the agent cannot receive SMS codes or has no working Mobile Money account.
+It holds the amount plus fee at once, follows the same limits, and is then
+confirmed or cancelled as above. An agent can have one open manual payout at a
+time. See
+[ADR-0017](../decisions/ADR-0017-administrator-started-manual-payouts.md).
 
 ## Provider processing
 

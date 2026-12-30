@@ -43,6 +43,12 @@ const quickLinks: Array<{
     roles: ["ADMINISTRATOR"],
   },
   {
+    href: "/refunds",
+    label: "Refunds",
+    description: "Double payments and paid orders without vouchers",
+    roles: ["ADMINISTRATOR"],
+  },
+  {
     href: "/agents",
     label: "Agents",
     description: "Agent access and suspension",

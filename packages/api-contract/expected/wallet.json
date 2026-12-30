@@ -377,7 +377,7 @@
         "agent": {
           "id": "<uuid:2>",
           "name": "Contract Agent",
-          "phoneMask": "+233 •• ••• 0037",
+          "phoneMask": "+233 •• ••• 4567",
           "status": "ACTIVE"
         },
         "manualPaidByName": null,
@@ -554,7 +554,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,
@@ -613,7 +613,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,
@@ -644,7 +644,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,
@@ -688,7 +688,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,
@@ -751,7 +751,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,
@@ -991,7 +991,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,
@@ -1022,7 +1022,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,
@@ -1045,7 +1045,7 @@
     "agent": {
       "id": "<uuid:2>",
       "name": "Contract Agent",
-      "phoneMask": "+233 •• ••• 0037",
+      "phoneMask": "+233 •• ••• 4567",
       "status": "ACTIVE"
     },
     "manualPaidByName": null,

@@ -69,6 +69,7 @@ fails the test unless it is named there.
 `src/targets/go.ts` runs the Go API, and has no known problems to excuse. CI
 runs the whole suite against it. Only `interop.test.ts`, which needs both APIs,
 and `outbox-task.test.ts` are left out, because they start from the NestJS one.
+`manual-payouts.test.ts` runs only against Go, which is where that feature is.
 
 `outboxTask` is `null` there because the outbox runs inside the API. Remove
 that route from `src/routes.ts` once the NestJS API is gone.

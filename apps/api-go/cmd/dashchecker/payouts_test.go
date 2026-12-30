@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/divquan/doraf/apps/api-go/internal/operations"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/paystack"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/seal"
 )
 
@@ -35,7 +36,7 @@ func (s *shop) payTo(recipient string) {
 	s.t.Helper()
 	s.do("UPDATE transfer_recipient SET active = false")
 	s.do(`INSERT INTO transfer_recipient (agent_id, network, phone_mask, recipient_code, account_name, phone_fingerprint, updated_at)
-		VALUES ($1, 'MTN', '4567', $2, 'AMA', '\x01', now())
+		VALUES ($1, 'MTN', '4567', $2, 'AMA', (SELECT phone_fingerprint FROM agent WHERE id = $1), now())
 		ON CONFLICT (recipient_code) DO UPDATE SET active = true`, s.agentID, recipient)
 }
 
@@ -281,7 +282,7 @@ func TestAnAgentHasOnePayoutAccount(t *testing.T) {
 	var together sync.WaitGroup
 	for index := range 8 {
 		together.Go(func() {
-			body := fmt.Sprintf(`{"network":"MTN","accountNumber":"024123456%d"}`, index%4)
+			body := fmt.Sprintf(`{"network":%q}`, paystack.Networks[index%3])
 			status, answer := s.call("POST", "/v1/agent-wallet/payout-destination", body, bearer(s.agentToken))
 			if status != http.StatusCreated {
 				t.Errorf("%d %v", status, answer)
@@ -292,8 +293,106 @@ func TestAnAgentHasOnePayoutAccount(t *testing.T) {
 	if active := one[int](s, "SELECT count(*) FROM transfer_recipient WHERE active"); active != 1 {
 		t.Errorf("%d active accounts", active)
 	}
+	if code := one[string](s, "SELECT string_agg(DISTINCT recipient_code, ' ') FROM transfer_recipient"); code != "RCP_0241234567" {
+		t.Errorf("accounts: %s", code)
+	}
 	if strings.Contains(s.logs.String(), "24123456") {
 		t.Error("the logs contain a phone number")
+	}
+}
+
+// An agent could once save any number.
+func TestAnotherNumberThanTheRegisteredOneIsNeverPaid(t *testing.T) {
+	s := newShop(t, 0)
+	s.earn(10_000)
+	s.payTo("RCP_1")
+	s.do("UPDATE transfer_recipient SET phone_fingerprint = '\\x02'")
+	if status, _ := s.withdraw(1000, s.verified()); status != http.StatusBadRequest {
+		t.Errorf("a withdrawal to another number: %d", status)
+	}
+	status, answer := s.call("POST", "/v1/agent-wallet/payout-destination",
+		`{"network":"MTN","accountNumber":"0207654321"}`, bearer(s.agentToken))
+	if status != http.StatusBadRequest {
+		t.Errorf("%d %v", status, answer)
+	}
+	if status, answer = s.call("POST", "/v1/agent-wallet/payout-destination", `{"network":"MTN"}`, bearer(s.agentToken)); status != http.StatusCreated {
+		t.Errorf("%d %v", status, answer)
+	}
+	s.approved(1000)
+}
+
+// payByHand pays without a request from the agent.
+func (s *shop) payByHand(amount int) (int, string) {
+	status, answer := s.staff("agents/"+s.agentID+"/manual-payouts",
+		fmt.Sprintf(`{"netAmountMinor":"%d","destination":"Cash at the office","reason":"No Mobile Money"}`, amount))
+	id, _ := answer["id"].(string)
+	return status, id
+}
+
+func TestAPayoutThatAnAdministratorStarts(t *testing.T) {
+	s := newShop(t, 0)
+	if status, _ := s.payByHand(1000); status != http.StatusConflict {
+		t.Errorf("without a wallet: %d", status)
+	}
+	s.earn(2200)
+	if status, _ := s.payByHand(2101); status != http.StatusConflict {
+		t.Errorf("more than the balance: %d", status)
+	}
+	status, id := s.payByHand(1000)
+	if status != http.StatusCreated || s.withdrawal(id) != "AWAITING_MANUAL_PAYMENT" {
+		t.Fatalf("%d %s\n%s", status, id, s.logs)
+	}
+	s.checkBooks()
+	if status, _ := s.payByHand(1000); status != http.StatusConflict {
+		t.Errorf("a second one while the first is open: %d", status)
+	}
+	paid := `{"reference":"receipt 17","confirmedNetAmountMinor":"1000"}`
+	if status, answer := s.staff("withdrawals/"+id+"/mark-paid", paid); status != http.StatusCreated {
+		t.Errorf("%d %v", status, answer)
+	}
+	_, second := s.payByHand(1000)
+	if status, answer := s.staff("withdrawals/"+second+"/cancel", `{"reason":"Not needed"}`); status != http.StatusCreated {
+		t.Errorf("%d %v", status, answer)
+	}
+	if balance := one[int](s, "SELECT sum(amount_minor) FROM ledger_entry"); balance != 1100 {
+		t.Errorf("the balance is %d", balance)
+	}
+	if count := one[int](s, "SELECT count(*) FROM audit_event WHERE action = 'MANUAL_PAYOUT_STARTED'"); count != 2 {
+		t.Errorf("%d audit events", count)
+	}
+	s.do("UPDATE agent SET status = 'SUSPENDED'")
+	if status, _ := s.payByHand(1000); status != http.StatusConflict {
+		t.Errorf("a suspended agent: %d", status)
+	}
+	s.work()
+	if len(s.paystack.transfers) != 0 {
+		t.Error("Paystack paid too")
+	}
+	s.checkPayouts()
+}
+
+func TestPayoutsOfBothKindsAtTheSameMomentCannotOverspend(t *testing.T) {
+	s := newShop(t, 0)
+	s.payTo("RCP_1")
+	for range 20 {
+		s.earn(3000)
+		var together sync.WaitGroup
+		byHand := make([]string, 4)
+		for index := range byHand {
+			token := s.verified()
+			together.Go(func() { _, byHand[index] = s.payByHand(1500) })
+			together.Go(func() { s.withdraw(1500, token) })
+		}
+		together.Wait()
+		s.checkBooks()
+		if open := one[int](s, "SELECT count(*) FROM withdrawal WHERE state = 'AWAITING_MANUAL_PAYMENT'"); open > 1 {
+			t.Errorf("%d open manual payouts", open)
+		}
+		for _, id := range byHand {
+			if id != "" {
+				s.staff("withdrawals/"+id+"/cancel", `{"reason":"Again"}`)
+			}
+		}
 	}
 }
 

@@ -86,6 +86,10 @@ original agent profit.
 
 ## Refund
 
+Administrators handle refunds on the **Refunds** page of the admin app. It lists
+refunds to approve, refunds that failed and why, and paid orders without vouchers
+for which a refund can be requested.
+
 Excess payments enter a `REQUESTED` refund queue. An Administrator lists and
 approves them with a recorded reason; approval creates durable provider-submission
 work but does not itself call Paystack. Provider submission and reconciliation

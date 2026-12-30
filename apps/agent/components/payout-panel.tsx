@@ -278,6 +278,7 @@ export function PayoutPanel({
             </DialogDescription>
           </DialogHeader>
           <PayoutDestinationForm
+            registeredPhoneMask={phoneMask}
             currentDestination={currentDestination}
             onSaved={handleDestinationSaved}
             onCancel={handleCloseDestinationSetup}

@@ -15,7 +15,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@workspace/ui/components/field"
-import { Input } from "@workspace/ui/components/input"
 import {
   NativeSelect,
   NativeSelectOption,
@@ -26,16 +25,17 @@ import { type PayoutDestinationData } from "./payout-destination"
 export type { PayoutDestinationData } from "./payout-destination"
 
 export function PayoutDestinationForm({
+  registeredPhoneMask,
   currentDestination,
   onSaved,
   onCancel,
 }: {
+  registeredPhoneMask: string
   currentDestination: PayoutDestinationData | null
   onSaved: (destination: PayoutDestinationData) => void
   onCancel?: () => void
 }) {
   const [network, setNetwork] = useState(currentDestination?.network ?? "MTN")
-  const [accountNumber, setAccountNumber] = useState("")
   const [validatedData, setValidatedData] = useState<{
     accountName: string
     accountNumberMask: string
@@ -47,8 +47,6 @@ export function PayoutDestinationForm({
 
   async function handleValidate(event: FormEvent) {
     event.preventDefault()
-    if (!accountNumber.trim()) return
-
     setValidating(true)
     setError(null)
     setValidatedData(null)
@@ -57,7 +55,7 @@ export function PayoutDestinationForm({
       const response = await fetch("/api/payouts/destination/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ network, accountNumber: accountNumber.trim() }),
+        body: JSON.stringify({ network }),
       })
       const data = (await response.json()) as {
         accountName: string
@@ -96,7 +94,7 @@ export function PayoutDestinationForm({
       const response = await fetch("/api/payouts/destination", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ network, accountNumber: accountNumber.trim() }),
+        body: JSON.stringify({ network }),
       })
       const data = (await response.json()) as {
         network: string
@@ -158,28 +156,10 @@ export function PayoutDestinationForm({
                 AT Money
               </NativeSelectOption>
             </NativeSelect>
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="momo-number">
-              Mobile Money phone number
-            </FieldLabel>
-            <Input
-              id="momo-number"
-              inputMode="tel"
-              name="accountNumber"
-              onChange={(e) => {
-                setAccountNumber(e.target.value)
-                setValidatedData(null)
-              }}
-              placeholder="0241234567"
-              required
-              type="tel"
-              value={accountNumber}
-              disabled={validating || saving}
-            />
             <FieldDescription>
-              Enter the Mobile Money registered phone number to receive payout transfers.
+              Payouts only go to the number you registered with,{" "}
+              {registeredPhoneMask}. Choose the network its Mobile Money account
+              is on.
             </FieldDescription>
           </Field>
         </FieldGroup>
@@ -192,7 +172,7 @@ export function PayoutDestinationForm({
               </Button>
             ) : null}
             <Button
-              disabled={validating || !accountNumber.trim()}
+              disabled={validating}
               type="submit"
             >
               {validating ? <Spinner data-icon="inline-start" /> : null}
@@ -233,7 +213,7 @@ export function PayoutDestinationForm({
               variant="outline"
               disabled={saving}
             >
-              Re-enter number
+              Change network
             </Button>
             <Button onClick={handleSave} disabled={saving} type="button">
               {saving ? <Spinner data-icon="inline-start" /> : null}

@@ -106,6 +106,7 @@ Sensitive actions include at least:
 
 - inventory upload or correction,
 - withdrawal approval, rejection, or cancellation,
+- a manual payout that an Administrator starts,
 - withdrawal provider initiation and terminal outcome,
 - refund or replacement,
 - agent suspension or restoration,

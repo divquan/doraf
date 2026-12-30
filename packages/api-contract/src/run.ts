@@ -9,6 +9,8 @@ import { selectedTarget } from "./targets/index.ts"
 
 /** How the NestJS API is built, and the switch away from it. */
 const NEST_ONLY = ["interop.test.ts", "outbox-task.test.ts"]
+/** What the NestJS API never had. */
+const GO_ONLY = ["manual-payouts.test.ts"]
 
 // Usage: run.ts [--record] [--only=<test name pattern>] [file name fragments...]
 const args = process.argv.slice(2)
@@ -20,7 +22,9 @@ const testDirectory = fileURLToPath(new URL("../tests/", import.meta.url))
 const target = selectedTarget()
 const files = readdirSync(testDirectory)
   .filter((file) => file.endsWith(".test.ts"))
-  .filter((file) => target.name === "nest" || !NEST_ONLY.includes(file))
+  .filter(
+    (file) => !(target.name === "nest" ? GO_ONLY : NEST_ONLY).includes(file)
+  )
   .filter(
     (file) =>
       fragments.length === 0 ||
@@ -76,7 +80,7 @@ function missingCoverage(): string[] {
     )
   )
   return ROUTES.filter(
-    ({ nestOnly }) => !nestOnly || target.name === "nest"
+    ({ nestOnly, goOnly }) => !(target.name === "nest" ? goOnly : nestOnly)
   ).flatMap(({ route, only, brokenBy }) =>
     ["accepted", "refused"]
       .filter((outcome) => !only || outcome === only)

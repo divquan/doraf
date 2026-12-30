@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/divquan/doraf/apps/api-go/internal/agents"
 	"github.com/divquan/doraf/apps/api-go/internal/catalog"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/config"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/dbtest"
@@ -99,9 +100,12 @@ func newShop(t *testing.T, stock int) *shop {
 
 	s.must(catalog.Seed(t.Context(), s.pool))
 	s.productID = one[string](s, "UPDATE product SET status = 'ACTIVE' WHERE code = 'BECE' RETURNING id")
+	phone, err := agents.ProtectPhone(settings.Keys, "0241234567")
+	s.must(err)
 	s.agentID = one[string](s, `WITH tenant AS (INSERT INTO agent_tenant DEFAULT VALUES RETURNING id)
 		INSERT INTO agent (tenant_id, name, phone_ciphertext, phone_fingerprint, phone_mask, encryption_key_id, updated_at)
-		SELECT id, 'Ama', '\x01', decode(repeat('01', 32), 'hex'), '4567', 'key', now() FROM tenant RETURNING id`)
+		SELECT id, 'Ama', $1, $2, $3, $4, now() FROM tenant RETURNING id`,
+		phone.Ciphertext, phone.Fingerprint, phone.Mask, phone.KeyID)
 	s.path = "/v1/sales-channels/web/" + one[string](s, "SELECT web_sales_id FROM agent") + "/orders"
 	s.do(`INSERT INTO product_pricing_policy (product_id, base_price_minor, maximum_retail_price_minor, effective_from, reason, updated_at)
 		VALUES ($1, 1000, 2000, now() - interval '1 day', 'Test', now())`, s.productID)

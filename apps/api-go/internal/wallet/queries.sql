@@ -38,9 +38,11 @@ SELECT status FROM agent WHERE id = $1;
 SELECT FROM agent WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: GetDestination :one
-SELECT id, network, COALESCE(account_name, '')::text AS account_name, phone_mask, created_at
-FROM transfer_recipient WHERE agent_id = $1 AND active
-ORDER BY created_at DESC LIMIT 1;
+-- Only an account on the agent's registered number counts.
+SELECT r.id, r.network, COALESCE(r.account_name, '')::text AS account_name, r.phone_mask, r.created_at
+FROM transfer_recipient r JOIN agent a ON a.id = r.agent_id AND a.phone_fingerprint = r.phone_fingerprint
+WHERE r.agent_id = $1 AND r.active
+ORDER BY r.created_at DESC LIMIT 1;
 
 -- name: RetireDestinations :exec
 UPDATE transfer_recipient SET active = false, updated_at = now() WHERE agent_id = $1 AND active;
@@ -67,6 +69,18 @@ VALUES ($1, $2, sqlc.arg(transfer_recipient_id)::uuid, $3, $4, sqlc.arg(net), sq
 RETURNING id, state, net_amount_minor::text AS net_amount_minor,
   fee_amount_minor::text AS fee_amount_minor, hold_amount_minor::text AS hold_amount_minor,
   destination_mask, network, requested_at;
+
+-- name: HasOpenManualPayout :one
+SELECT EXISTS (SELECT FROM withdrawal WHERE agent_id = $1 AND state = 'AWAITING_MANUAL_PAYMENT');
+
+-- name: CreateManualPayout :one
+INSERT INTO withdrawal (agent_id, wallet_account_id, destination_mask, network, net_amount_minor,
+  fee_amount_minor, hold_amount_minor, state, payout_method, approved_by_id, decision_reason,
+  decided_at, updated_at)
+VALUES ($1, $2, sqlc.arg(destination), 'OTHER', sqlc.arg(net), sqlc.arg(fee),
+  sqlc.arg(net)::bigint + sqlc.arg(fee)::bigint, 'AWAITING_MANUAL_PAYMENT', 'MANUAL',
+  sqlc.arg(staff_id)::uuid, sqlc.arg(reason)::text, now(), now())
+RETURNING id;
 
 -- name: CreateHold :exec
 INSERT INTO wallet_hold (wallet_account_id, withdrawal_id, amount_minor)

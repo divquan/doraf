@@ -213,7 +213,8 @@ items below are retained as post-MVP discovery history.
 ## Resolved in Topic 6 — Wallet withdrawals
 
 - MVP payouts use Paystack Ghana Mobile Money Transfers.
-- Payouts go only to the agent's registered phone number.
+- Payouts go only to the agent's registered phone number. An Administrator can
+  pay another way with a manual payout (ADR-0017, 2026-12-30).
 - Bank and third-party-destination withdrawals are outside the MVP.
 - Each request requires a fresh Dashchecker SMS OTP.
 - Net payout is GHS 10 to GHS 50,000, subject to a lower Dashchecker limit.

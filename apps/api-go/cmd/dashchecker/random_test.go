@@ -120,6 +120,11 @@ func (s *shop) actAtRandom(dice *rand.Rand) {
 			}
 		}
 	case 7:
+		if dice.IntN(3) == 0 {
+			if status, _ := s.payByHand(1000 + dice.IntN(4000)); status >= 500 {
+				s.t.Errorf("a manual payout: %d\n%s", status, s.logs)
+			}
+		}
 		if id := s.anyOf("SELECT id FROM withdrawal WHERE state = 'AWAITING_MANUAL_PAYMENT'"); id != "" {
 			amount := one[string](s, "SELECT net_amount_minor::text FROM withdrawal WHERE id = $1", id)
 			s.staff("withdrawals/"+id+"/"+pick("mark-paid", "cancel"),

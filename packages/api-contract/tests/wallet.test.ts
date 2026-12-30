@@ -24,7 +24,7 @@ let unusedToken: string
 
 test("a wallet before the first sale", async () => {
   administrator = await world.administrator()
-  agent = await world.agent()
+  agent = await world.agent("Contract Agent", "0241234567")
   const { token } = agent
   for (const name of [
     "summary",
@@ -70,8 +70,7 @@ test("credits each sale once", async () => {
 
 test("sets a payout destination", async () => {
   const { token } = agent
-  const destination = { network: "MTN", accountNumber: "0241234567" }
-  world.secrets.add("241234567")
+  const destination = { network: "MTN" }
   unusedToken = await world.withdrawalToken(agent)
   const path = `${wallet}/payout-destination`
   world.check(
@@ -93,18 +92,44 @@ test("sets a payout destination", async () => {
   ])
 })
 
-testKnownProblem(world, 16, "a mistyped account is a bad request", async () => {
-  const path = `${wallet}/payout-destination`
-  const statuses = []
-  for (const mistake of [
-    { network: "MTN", accountNumber: "0240000000" },
-    { network: "MTN", accountNumber: "12" },
-    { network: "GLO", accountNumber: "0241234567" },
-  ]) {
-    for (const action of [path, `${path}/validate`]) {
-      const { token } = agent
-      statuses.push((await world.api.post(action, mistake, { token })).status)
+test("never pays another number than the registered one", async () => {
+  const other = { network: "MTN", accountNumber: "0207654321" }
+  for (const action of ["/validate", ""]) {
+    await world.api.post(`${wallet}/payout-destination${action}`, other, {
+      token: agent.token,
+    })
+  }
+  const asked = [
+    ...paystack.sent("GET /bank/resolve").map(({ path }) => path),
+    ...paystack
+      .sent("POST /transferrecipient")
+      .map(({ body }) => (body as { account_number: string }).account_number),
+  ]
+  assert.ok(asked.length > 0)
+  assert.deepEqual(
+    asked.filter((account) => account.includes("7654321")),
+    []
+  )
+})
+
+testKnownProblem(world, 16, "a wrong network is a bad request", async () => {
+  const statuses: number[] = []
+  for (const action of ["/validate", ""]) {
+    const send = async (body: object) => {
+      const { status } = await world.api.post(
+        `${wallet}/payout-destination${action}`,
+        body,
+        { token: agent.token }
+      )
+      statuses.push(status)
     }
+    paystack.once(
+      "GET /bank/resolve",
+      failed(422, "Could not resolve account name.")
+    )
+    await send({ network: "TELECEL" })
+    await send({ network: "GLO" })
+    await send({})
   }
   assert.deepEqual(statuses, Array(6).fill(400))
 })
@@ -381,7 +406,7 @@ test("a second agent, whose phone has not asked for many codes", async () => {
   accepted(
     await world.api.post(
       `${wallet}/payout-destination`,
-      { network: "MTN", accountNumber: "0241234567" },
+      { network: "MTN" },
       { token: agent.token }
     )
   )
@@ -407,11 +432,11 @@ testKnownProblem(
   17,
   "money goes to the account that was approved",
   async () => {
-    const save = async (network: string, accountNumber: string) =>
+    const save = async (network: string) =>
       accepted(
         await world.api.post(
           `${wallet}/payout-destination`,
-          { network, accountNumber },
+          { network },
           { token: agent.token }
         )
       )
@@ -421,10 +446,10 @@ testKnownProblem(
       [agent.id]
     )
     const id = await requested()
-    await save("TELECEL", "0201234567")
+    await save("TELECEL")
     accepted(await act(id, "approve", { reason: "Looks right" }))
     await world.settle()
-    await save("MTN", "0241234567")
+    await save("MTN")
     assert.equal(
       await world.db.value(
         "SELECT recipient_code FROM transfer_attempt WHERE withdrawal_id = $1",
@@ -441,19 +466,19 @@ testKnownProblem(
   "an agent with a long name can withdraw",
   async () => {
     const { token } = agent
-    const save = async (accountName: string, accountNumber: string) => {
+    const save = async (accountName: string) => {
       paystack.accountName = accountName
       accepted(
         await world.api.post(
           `${wallet}/payout-destination`,
-          { network: "MTN", accountNumber },
+          { network: "MTN" },
           { token }
         )
       )
     }
-    await save("AKOSUA SERWAA BOATENG", "0247654321")
+    await save("AKOSUA SERWAA BOATENG")
     const response = await withdraw("1000", await world.withdrawalToken(agent))
-    await save("AMA MENSAH", "0241234567")
+    await save("AMA MENSAH")
     assert.equal(response.status, 201)
   }
 )

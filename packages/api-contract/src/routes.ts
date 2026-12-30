@@ -2,13 +2,15 @@
  * Every route the API serves. A run fails unless each one was called with both
  * an accepted and a refused request. `only` marks routes that cannot refuse.
  * `brokenBy` names the known problem that keeps a route from ever answering.
- * `nestOnly` marks routes that the Go API has no use for.
+ * `nestOnly` marks routes that the Go API has no use for, and `goOnly` routes
+ * that are new in it.
  */
 interface Route {
   route: string
   only?: "accepted"
   brokenBy?: number
   nestOnly?: true
+  goOnly?: true
 }
 
 const accepts = (route: string): Route => ({ route, only: "accepted" })
@@ -79,6 +81,9 @@ export const ROUTES: Route[] = [
   both("POST /v1/admin/agents/:agentId/pricing-overrides/:overrideId/close"),
   both("POST /v1/admin/agents/:agentId/suspend"),
   both("POST /v1/admin/agents/:agentId/restore"),
+
+  { route: "GET /v1/admin/agents/:agentId/wallet", goOnly: true },
+  { route: "POST /v1/admin/agents/:agentId/manual-payouts", goOnly: true },
 
   both("GET /v1/admin/products/pricing"),
   both("POST /v1/admin/products/:productId/pricing-policies"),

@@ -5,5 +5,7 @@
 -    destination_mask character varying(32) NOT NULL,
 +    destination_mask character varying(160) NOT NULL,
 +    transfer_recipient_id uuid,
+-    CONSTRAINT withdrawal_network_allowed CHECK (((network)::text = ANY ((ARRAY['MTN'::character varying, 'TELECEL'::character varying, 'AIRTELTIGO'::character varying])::text[])))
++    CONSTRAINT withdrawal_network_allowed CHECK ((((network)::text = ANY ((ARRAY['MTN'::character varying, 'TELECEL'::character varying, 'AIRTELTIGO'::character varying])::text[])) OR (((network)::text = 'OTHER'::text) AND (payout_method = 'MANUAL'::public.withdrawal_payout_method))))
 +ALTER TABLE ONLY public.withdrawal
 +    ADD CONSTRAINT withdrawal_transfer_recipient_id_fkey FOREIGN KEY (transfer_recipient_id) REFERENCES public.transfer_recipient(id) ON UPDATE CASCADE ON DELETE RESTRICT;

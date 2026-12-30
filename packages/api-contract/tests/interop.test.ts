@@ -202,7 +202,7 @@ test("Go pays a withdrawal that was requested from NestJS", async () => {
   accepted(
     await world.api.post(
       `${wallet}/payout-destination`,
-      { network: "MTN", accountNumber: "0241234567" },
+      { network: "MTN" },
       { token }
     )
   )

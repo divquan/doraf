@@ -458,11 +458,21 @@ These things differ from the NestJS API on purpose:
 
 Migration `0002` adds `withdrawal.transfer_recipient_id` for problem 17.
 
+**Added afterwards** (2026-12-30), after the product owner's decisions below:
+
+- Agents are paid only to their registered number, in both APIs.
+- An administrator can start a manual payout from the agent's page. It is part of
+  the overspending test and the randomized run. Migration `0003` allows
+  a payout without a Mobile Money network.
+- The admin app has a Refunds page. `GET /v1/admin/refunds?all=true` also returns
+  the refunds that were already approved.
+
+Manual payouts and that filter exist only in the Go API, so the Refunds page
+needs it too: NestJS still has problem 9.
+
 ### Phase 7: Cut over
 
-- If a database with real data exists by then, teach `migrate` to take it over.
-  It can only fill an empty one so far. The two schema differences from Phase 2
-  must be applied, the baseline recorded as done, and `0002` applied.
+- Start with an empty database: run `migrate`, `seed`, and `bootstrap-admin`.
 - Deploy to the server and complete one sandbox purchase, refund, withdrawal,
   and voucher recovery through the real web apps.
 - Test a database restore and a voucher decryption from the recovery key.
@@ -482,7 +492,12 @@ Defaults apply unless the product owner says otherwise.
 | Where does PostgreSQL live? | Stay on Supabase, with the server in a nearby region. Running it on the same server is cheaper and faster, but you own backups. | Phase 2 |
 | Who handles HTTPS? | The Go binary, which avoids a second container. Use a reverse proxy instead if other sites share the server. | Phase 2 |
 | Where do the web apps run? | Unchanged. Only their API address and forwarded-IP header change. | Phase 3 |
-| Does any NestJS database hold real data to keep? | Plan for one: `migrate` takes it over. If not, start empty. | Phase 7 |
-| Where may an agent's money go? | Any Mobile Money account that Paystack can name, as both APIs do today. [ADR-0003](../docs/decisions/ADR-0003-restrict-agent-balance-to-earnings.md) and the wallet documents say only the agent's registered number. One of the two must change. | Phase 7 |
-| Who handles refunds and paid orders without vouchers? | Nobody can from the admin app: it has no screens for them. They need a direct API call until it does. | Phase 7 |
-| Who receives failure alerts, and how? | Email to one owner. Built in Phase 5; needs the address and an email template in Loops. Until then alerts are only in the logs. | Phase 7 |
+| Who receives failure alerts, and how? | Email to one owner. Built in Phase 5, but postponed on 2026-12-30: it needs the address and an email template in Loops. Until then alerts are only in the logs. See the [deployment to-do](../docs/planning/deployment-todo.md). | Later |
+
+Decided on 2026-12-30:
+
+| Question | Decision |
+| --- | --- |
+| Where may an agent's money go? | Only to the agent's registered number. An administrator can pay another way by hand ([ADR-0017](../docs/decisions/ADR-0017-administrator-started-manual-payouts.md)). |
+| Who handles refunds and paid orders without vouchers? | Administrators, on the new Refunds page of the admin app. |
+| Does any NestJS database hold real data to keep? | No. The Go service starts with an empty database. |

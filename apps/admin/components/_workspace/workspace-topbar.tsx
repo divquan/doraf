@@ -12,6 +12,7 @@ const routeMap: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/inventory": "Inventory",
   "/withdrawals": "Withdrawals",
+  "/refunds": "Refunds",
   "/agents": "Agents",
   "/operators": "Operators",
   "/settings": "Settings",

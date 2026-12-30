@@ -7,6 +7,7 @@ import {
   Cancel01Icon,
   DashboardSquare01Icon,
   MoneyReceiveCircleIcon,
+  ReturnRequestIcon,
   ShoppingBag01Icon,
   Settings02Icon,
   UserAdd02Icon,
@@ -48,6 +49,12 @@ const navItems: NavItem[] = [
     href: "/withdrawals",
     label: "Withdrawals",
     icon: MoneyReceiveCircleIcon,
+    roles: ["ADMINISTRATOR"],
+  },
+  {
+    href: "/refunds",
+    label: "Refunds",
+    icon: ReturnRequestIcon,
     roles: ["ADMINISTRATOR"],
   },
   {

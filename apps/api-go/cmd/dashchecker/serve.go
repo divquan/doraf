@@ -88,7 +88,7 @@ func newApp(database *pgxpool.Pool, settings config.Config, logger *slog.Logger)
 	prices := pricing.New(database)
 	stock := inventory.New(database, settings.Keys)
 	sellers := agents.New(database, people, prices, sms, logger, settings)
-	payouts := wallet.New(database, sellers, payments, settings.Keys, logger)
+	payouts := wallet.New(database, sellers, payments, logger)
 	return &app{
 		database: database, settings: settings, logger: logger,
 		people: people, pricing: prices, inventory: stock, agents: sellers, wallet: payouts,

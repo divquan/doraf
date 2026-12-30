@@ -116,7 +116,7 @@ describe('Withdrawal settlement and database invariants (e2e)', () => {
         network: 'MTN',
         accountName: 'Test Agent',
         phoneMask: agent.phoneMask,
-        phoneFingerprint: randomBytes(32),
+        phoneFingerprint: agent.phoneFingerprint,
         recipientCode: `RCP_test_req_${randomUUID()}`,
         active: true,
       },

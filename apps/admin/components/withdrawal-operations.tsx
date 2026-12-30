@@ -552,7 +552,7 @@ function WithdrawalRow({ withdrawal }: { withdrawal: AdminWithdrawal }) {
                   id={`manual-ref-${withdrawal.id}`}
                   minLength={3}
                   onChange={(event) => setReference(event.target.value)}
-                  placeholder="MoMo transaction reference"
+                  placeholder="MoMo transaction or receipt number"
                   value={reference}
                 />
                 <FieldDescription>
@@ -700,7 +700,9 @@ function networkLabel(value: string) {
     ? "MTN MoMo"
     : value === "TELECEL"
       ? "Telecel Cash"
-      : "AT Money"
+      : value === "AIRTELTIGO"
+        ? "AT Money"
+        : "Outside Mobile Money"
 }
 
 function actionMessage(

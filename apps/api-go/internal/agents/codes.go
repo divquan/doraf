@@ -85,16 +85,26 @@ func (s *Service) startLogin(w http.ResponseWriter, r *http.Request) error {
 	return s.sendCode(w, r, signingIn, to, agentID)
 }
 
-func (s *Service) startWithdrawal(w http.ResponseWriter, r *http.Request, agent identity.Agent) error {
-	row, err := s.queries.GetAgentPhone(r.Context(), agent.ID)
+// RegisteredPhone is the number an agent signs in with and is paid to.
+func (s *Service) RegisteredPhone(ctx context.Context, agentID string) (Phone, error) {
+	row, err := s.queries.GetAgentPhone(ctx, agentID)
 	if err != nil {
-		return err
+		return Phone{}, err
 	}
 	number, err := seal.Decrypt(s.config.Keys.AgentPhoneEncryption, phoneLabel, row.PhoneCiphertext)
 	if err != nil {
-		return fmt.Errorf("decrypt the phone number of agent %s: %w", agent.ID, err)
+		return Phone{}, fmt.Errorf("decrypt the phone number of agent %s: %w", agentID, err)
 	}
-	to := Phone{number, row.PhoneCiphertext, row.PhoneFingerprint, row.PhoneMask, row.EncryptionKeyID, row.FormatVersion}
+	return Phone{
+		number, row.PhoneCiphertext, row.PhoneFingerprint, row.PhoneMask, row.EncryptionKeyID, row.FormatVersion,
+	}, nil
+}
+
+func (s *Service) startWithdrawal(w http.ResponseWriter, r *http.Request, agent identity.Agent) error {
+	to, err := s.RegisteredPhone(r.Context(), agent.ID)
+	if err != nil {
+		return err
+	}
 	if err := s.allowCode(to); err != nil {
 		return err
 	}

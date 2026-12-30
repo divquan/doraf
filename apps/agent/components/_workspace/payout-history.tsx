@@ -129,7 +129,9 @@ function networkLabel(network: string) {
     ? "MTN MoMo"
     : network === "TELECEL"
       ? "Telecel Cash"
-      : "AT Money"
+      : network === "AIRTELTIGO"
+        ? "AT Money"
+        : "Paid directly by Dashchecker"
 }
 
 function statusLabel(state: PayoutState) {

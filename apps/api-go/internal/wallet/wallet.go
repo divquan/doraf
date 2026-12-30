@@ -13,7 +13,6 @@ import (
 
 	"github.com/divquan/doraf/apps/api-go/internal/agents"
 	"github.com/divquan/doraf/apps/api-go/internal/identity"
-	"github.com/divquan/doraf/apps/api-go/internal/platform/config"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/db"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/paystack"
@@ -25,14 +24,13 @@ type Service struct {
 	queries  *walletdb.Queries
 	agents   *agents.Service
 	paystack *paystack.Client
-	keys     config.Keys
 	logger   *slog.Logger
 }
 
 func New(
-	pool *pgxpool.Pool, sellers *agents.Service, payouts *paystack.Client, keys config.Keys, logger *slog.Logger,
+	pool *pgxpool.Pool, sellers *agents.Service, payouts *paystack.Client, logger *slog.Logger,
 ) *Service {
-	return &Service{pool, walletdb.New(pool), sellers, payouts, keys, logger}
+	return &Service{pool, walletdb.New(pool), sellers, payouts, logger}
 }
 
 func (s *Service) Routes(router *httpx.Router, people *identity.Service) {
@@ -56,6 +54,8 @@ func (s *Service) Routes(router *httpx.Router, people *identity.Service) {
 	administrator("POST "+staff+"/{withdrawalId}/cancel", s.cancel)
 	administrator("POST "+staff+"/{withdrawalId}/verify-transfer", s.verifyTransfer)
 	administrator("POST "+staff+"/{withdrawalId}/finalize-transfer", s.finishTransfer)
+	administrator("GET /v1/admin/agents/{agentId}/wallet", s.summaryForStaff)
+	administrator("POST /v1/admin/agents/{agentId}/manual-payouts", s.startManualPayout)
 }
 
 // CreditSale gives an agent the profit of a paid order. The database refuses a

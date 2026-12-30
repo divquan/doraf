@@ -227,10 +227,15 @@ func (q *Queries) ListExceptions(ctx context.Context) ([]ListExceptionsRow, erro
 
 const listRefunds = `-- name: ListRefunds :many
 SELECT r.id, r.order_id, r.payment_attempt_id, r.amount_minor::text AS amount_minor, r.currency,
-  r.reason, r.state, r.requested_at, r.safe_metadata, o.public_reference
-FROM refund r JOIN "order" o ON o.id = r.order_id
-WHERE r.state IN ('REQUESTED', 'FAILED')
-ORDER BY r.requested_at, r.id
+  r.reason, r.state, r.requested_at, r.updated_at, r.last_error, r.safe_metadata,
+  o.public_reference, a.provider_reference AS payment_reference
+FROM refund r
+JOIN "order" o ON o.id = r.order_id
+JOIN payment_attempt a ON a.id = r.payment_attempt_id
+WHERE r.state IN ('REQUESTED', 'FAILED') OR $1::boolean
+ORDER BY r.state IN ('REQUESTED', 'FAILED') DESC,
+  CASE WHEN r.state IN ('REQUESTED', 'FAILED') THEN r.requested_at END, r.requested_at DESC, r.id
+LIMIT 200
 `
 
 type ListRefundsRow struct {
@@ -242,13 +247,17 @@ type ListRefundsRow struct {
 	Reason           string    `json:"reason"`
 	State            string    `json:"state"`
 	RequestedAt      time.Time `json:"requestedAt"`
+	UpdatedAt        time.Time `json:"updatedAt"`
+	LastError        *string   `json:"lastError"`
 	SafeMetadata     []byte    `json:"safeMetadata"`
 	PublicReference  string    `json:"publicReference"`
+	PaymentReference string    `json:"paymentReference"`
 }
 
-// The ones that need an administrator: new, or failed and worth another try.
-func (q *Queries) ListRefunds(ctx context.Context) ([]ListRefundsRow, error) {
-	rows, err := q.db.Query(ctx, listRefunds)
+// First the ones that need an administrator, longest waiting first: new, or
+// failed and worth another try. Then, if asked for, all others.
+func (q *Queries) ListRefunds(ctx context.Context, everything bool) ([]ListRefundsRow, error) {
+	rows, err := q.db.Query(ctx, listRefunds, everything)
 	if err != nil {
 		return nil, err
 	}
@@ -265,8 +274,11 @@ func (q *Queries) ListRefunds(ctx context.Context) ([]ListRefundsRow, error) {
 			&i.Reason,
 			&i.State,
 			&i.RequestedAt,
+			&i.UpdatedAt,
+			&i.LastError,
 			&i.SafeMetadata,
 			&i.PublicReference,
+			&i.PaymentReference,
 		); err != nil {
 			return nil, err
 		}

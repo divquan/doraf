@@ -70,6 +70,41 @@ func (q *Queries) CreateHold(ctx context.Context, id string) error {
 	return err
 }
 
+const createManualPayout = `-- name: CreateManualPayout :one
+INSERT INTO withdrawal (agent_id, wallet_account_id, destination_mask, network, net_amount_minor,
+  fee_amount_minor, hold_amount_minor, state, payout_method, approved_by_id, decision_reason,
+  decided_at, updated_at)
+VALUES ($1, $2, $3, 'OTHER', $4, $5,
+  $4::bigint + $5::bigint, 'AWAITING_MANUAL_PAYMENT', 'MANUAL',
+  $6::uuid, $7::text, now(), now())
+RETURNING id
+`
+
+type CreateManualPayoutParams struct {
+	AgentID         string `json:"agentId"`
+	WalletAccountID string `json:"walletAccountId"`
+	Destination     string `json:"destination"`
+	Net             int64  `json:"net"`
+	Fee             int64  `json:"fee"`
+	StaffID         string `json:"staffId"`
+	Reason          string `json:"reason"`
+}
+
+func (q *Queries) CreateManualPayout(ctx context.Context, arg CreateManualPayoutParams) (string, error) {
+	row := q.db.QueryRow(ctx, createManualPayout,
+		arg.AgentID,
+		arg.WalletAccountID,
+		arg.Destination,
+		arg.Net,
+		arg.Fee,
+		arg.StaffID,
+		arg.Reason,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createTransfer = `-- name: CreateTransfer :exec
 INSERT INTO transfer_attempt (withdrawal_id, provider_reference, recipient_code, provider_status, updated_at)
 VALUES ($1, $2, $3, 'submitting', now())
@@ -262,9 +297,10 @@ func (q *Queries) GetBalance(ctx context.Context, agentID string) (GetBalanceRow
 }
 
 const getDestination = `-- name: GetDestination :one
-SELECT id, network, COALESCE(account_name, '')::text AS account_name, phone_mask, created_at
-FROM transfer_recipient WHERE agent_id = $1 AND active
-ORDER BY created_at DESC LIMIT 1
+SELECT r.id, r.network, COALESCE(r.account_name, '')::text AS account_name, r.phone_mask, r.created_at
+FROM transfer_recipient r JOIN agent a ON a.id = r.agent_id AND a.phone_fingerprint = r.phone_fingerprint
+WHERE r.agent_id = $1 AND r.active
+ORDER BY r.created_at DESC LIMIT 1
 `
 
 type GetDestinationRow struct {
@@ -275,6 +311,7 @@ type GetDestinationRow struct {
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
+// Only an account on the agent's registered number counts.
 func (q *Queries) GetDestination(ctx context.Context, agentID string) (GetDestinationRow, error) {
 	row := q.db.QueryRow(ctx, getDestination, agentID)
 	var i GetDestinationRow
@@ -391,6 +428,17 @@ func (q *Queries) GetWithdrawal(ctx context.Context, id string) (GetWithdrawalRo
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const hasOpenManualPayout = `-- name: HasOpenManualPayout :one
+SELECT EXISTS (SELECT FROM withdrawal WHERE agent_id = $1 AND state = 'AWAITING_MANUAL_PAYMENT')
+`
+
+func (q *Queries) HasOpenManualPayout(ctx context.Context, agentID string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenManualPayout, agentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listAgentWithdrawals = `-- name: ListAgentWithdrawals :many

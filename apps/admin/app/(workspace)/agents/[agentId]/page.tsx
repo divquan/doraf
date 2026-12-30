@@ -10,6 +10,7 @@ import {
   AgentSalesSummary,
   AgentSalesSummaryGrid,
 } from "@/components/agent-sales-summary"
+import { AgentWallet, type AgentWalletBalance } from "@/components/agent-wallet"
 import { AgentPricingOverrides } from "@/components/agent-pricing-overrides"
 import { ApiError, apiJson, apiRequest } from "@/lib/internal-api"
 import type { AgentPricingOverridesData } from "@/lib/pricing"
@@ -35,24 +36,30 @@ export default async function AgentDetailPage({
   const query = await searchParams
   const page = getOrdersPage(query.page)
 
-  const [identityRes, summaryRes, ordersRes, pricingRes] = await Promise.all([
-    apiRequest(`/admin/agents/${encodeURIComponent(agentId)}`, {}, true),
-    apiRequest(
-      `/admin/agents/${encodeURIComponent(agentId)}/summary`,
-      {},
-      true
-    ),
-    apiRequest(
-      `/admin/agents/${encodeURIComponent(agentId)}/orders?page=${page}`,
-      {},
-      true
-    ),
-    apiRequest(
-      `/admin/agents/${encodeURIComponent(agentId)}/pricing-overrides`,
-      {},
-      true
-    ),
-  ])
+  const [identityRes, summaryRes, ordersRes, pricingRes, walletRes] =
+    await Promise.all([
+      apiRequest(`/admin/agents/${encodeURIComponent(agentId)}`, {}, true),
+      apiRequest(
+        `/admin/agents/${encodeURIComponent(agentId)}/summary`,
+        {},
+        true
+      ),
+      apiRequest(
+        `/admin/agents/${encodeURIComponent(agentId)}/orders?page=${page}`,
+        {},
+        true
+      ),
+      apiRequest(
+        `/admin/agents/${encodeURIComponent(agentId)}/pricing-overrides`,
+        {},
+        true
+      ),
+      apiRequest(
+        `/admin/agents/${encodeURIComponent(agentId)}/wallet`,
+        {},
+        true
+      ),
+    ])
 
   if (identityRes.status === 401) {
     redirect("/login")
@@ -65,6 +72,7 @@ export default async function AgentDetailPage({
   let summary: AgentSalesSummary
   let ordersData: { items: AgentOrderItem[]; pagination: OrderPagination }
   let pricingData: AgentPricingOverridesData
+  let wallet: AgentWalletBalance | null
   try {
     identity = (await apiJson(identityRes)) as AgentIdentity
     summary = (await apiJson(summaryRes)) as AgentSalesSummary
@@ -73,6 +81,11 @@ export default async function AgentDetailPage({
       pagination: OrderPagination
     }
     pricingData = (await apiJson(pricingRes)) as AgentPricingOverridesData
+    // The NestJS API does not have this route.
+    wallet =
+      walletRes.status === 404
+        ? null
+        : ((await apiJson(walletRes)) as AgentWalletBalance)
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound()
     throw error
@@ -103,6 +116,16 @@ export default async function AgentDetailPage({
       <section>
         <AgentSalesSummaryGrid summary={summary} />
       </section>
+
+      {wallet ? (
+        <section>
+          <AgentWallet
+            agentId={agentId}
+            isActive={identity.status === "ACTIVE"}
+            wallet={wallet}
+          />
+        </section>
+      ) : null}
 
       <section>
         <AgentPricingOverrides agentId={agentId} data={pricingData} />

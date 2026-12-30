@@ -32,11 +32,11 @@ type destination struct {
 	name    string
 }
 
-// readDestination reads an account from the request and looks up its owner.
+// readDestination looks up who owns the agent's registered number. The agent
+// only says which network it is on, because no other number is ever paid.
 func (s *Service) readDestination(r *http.Request, agent identity.Agent) (found destination, err error) {
-	type wanted struct{ network, number string }
-	body, err := httpx.Body(r, func(f *httpx.Fields) wanted {
-		return wanted{f.OneOf("network", paystack.Networks...), f.Text("accountNumber", httpx.MaxLength(24))}
+	network, err := httpx.Body(r, func(f *httpx.Fields) string {
+		return f.OneOf("network", paystack.Networks...)
 	})
 	if err != nil {
 		return found, err
@@ -44,15 +44,15 @@ func (s *Service) readDestination(r *http.Request, agent identity.Agent) (found 
 	if agent.Status != identity.Active {
 		return found, httpx.Forbidden("Agent account is not active")
 	}
-	found.phone, err = agents.ProtectPhone(s.keys, body.number)
+	found.phone, err = s.agents.RegisteredPhone(r.Context(), agent.ID)
 	if err != nil {
 		return found, err
 	}
-	found.account = paystack.Account{Number: found.phone.Number, Network: body.network}
+	found.account = paystack.Account{Number: found.phone.Number, Network: network}
 	found.name, err = s.paystack.AccountName(r.Context(), found.account)
 	if paystack.Refused(err) {
 		s.logger.Warn("account not found", "error", err.Error())
-		return found, httpx.BadRequest("Paystack could not find this Mobile Money account. Check the number and network.")
+		return found, httpx.BadRequest("Paystack could not find a Mobile Money account for your registered number. Check the network.")
 	}
 	return found, unclear(err)
 }
