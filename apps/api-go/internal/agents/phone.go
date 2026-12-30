@@ -9,29 +9,30 @@ import (
 
 const phoneLabel = "dashchecker:agent-phone:v1"
 
-// storedPhone is a number as it is stored. number is empty until it is needed.
-type storedPhone struct {
-	number        string // 233XXXXXXXXX
-	ciphertext    []byte
-	fingerprint   []byte
-	mask          string
-	keyID         string
-	formatVersion int32
+// Phone is a number as it is stored. Number is empty until it is needed.
+type Phone struct {
+	Number        string // 233XXXXXXXXX
+	Ciphertext    []byte
+	Fingerprint   []byte
+	Mask          string
+	KeyID         string
+	FormatVersion int32
 }
 
-func protectPhone(keys config.Keys, value string) (storedPhone, error) {
+// ProtectPhone refuses what is not a Ghanaian number.
+func ProtectPhone(keys config.Keys, value string) (Phone, error) {
 	number, ok := phone.Parse(value)
 	if !ok {
-		return storedPhone{}, httpx.BadRequest("Enter a valid Ghana phone number")
+		return Phone{}, httpx.BadRequest("Enter a valid Ghana phone number")
 	}
 	ciphertext, err := seal.Encrypt(keys.AgentPhoneEncryption, phoneLabel, number)
-	return storedPhone{
-		number:        number,
-		ciphertext:    ciphertext,
-		fingerprint:   seal.Fingerprint(keys.AgentPhoneFingerprint, phoneLabel, number),
-		mask:          phone.Mask(number),
-		keyID:         "master-key:v1",
-		formatVersion: 1,
+	return Phone{
+		Number:        number,
+		Ciphertext:    ciphertext,
+		Fingerprint:   seal.Fingerprint(keys.AgentPhoneFingerprint, phoneLabel, number),
+		Mask:          phone.Mask(number),
+		KeyID:         "master-key:v1",
+		FormatVersion: 1,
 	}, err
 }
 

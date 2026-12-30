@@ -32,4 +32,13 @@ var limits = map[string]httpx.Limit{
 	"POST /v1/sales-channels/web/{webSalesId}/orders/{orderReference}/retry":  perMinute(10),
 	"POST /v1/sales-channels/web/{webSalesId}/orders/{orderReference}/verify": perMinute(10),
 	"POST /v1/sales-channels/web/{webSalesId}/orders/{orderReference}/reveal": perMinute(10),
+
+	// An order also has its own limit on codes, in internal/recovery.
+	"POST /v1/buyer-recovery/request": perMinute(5),
+	"POST /v1/buyer-recovery/verify":  perMinute(10),
+	"GET /v1/buyer-recovery/vouchers": perMinute(20),
+
+	// Each of these asks Paystack. A withdrawal needs a fresh code instead.
+	"POST /v1/agent-wallet/payout-destination/validate": perMinute(10),
+	"POST /v1/agent-wallet/payout-destination":          perMinute(10),
 }

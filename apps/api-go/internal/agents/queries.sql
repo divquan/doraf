@@ -36,6 +36,11 @@ WHERE completion_token_fingerprint = $1 AND purpose = 'AGENT_REGISTRATION'
   AND completed_at IS NULL AND completion_expires_at > now()
 RETURNING phone_ciphertext, phone_fingerprint, phone_mask, encryption_key_id, format_version;
 
+-- name: CompleteWithdrawal :execrows
+UPDATE otp_challenge SET completed_at = now()
+WHERE completion_token_fingerprint = $1 AND purpose = 'AGENT_WITHDRAWAL'
+  AND agent_id = sqlc.arg(agent_id)::uuid AND completed_at IS NULL AND completion_expires_at > now();
+
 -- name: CreateTenant :one
 INSERT INTO agent_tenant DEFAULT VALUES RETURNING id;
 

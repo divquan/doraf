@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { after, test } from "node:test"
 import { ApiClient, type ApiResponse } from "../src/client.ts"
 import type { RunningApi } from "../src/target.ts"
@@ -36,20 +36,23 @@ after(() => other?.stop())
 
 test("starts both", async () => {
   assert.equal(world.target.name, "nest", "this file starts the Go API itself")
-  // Taking over a NestJS database is a step of Phase 7. Here it only needs a
-  // record that the schema is in place.
+  // As the switch does it: the first migration is what the NestJS API already
+  // made, and the others really run.
   await world.db.query(
     `CREATE TABLE schema_migration (name text PRIMARY KEY,
          checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`
   )
-  for (const name of readdirSync(migrations)) {
-    if (!name.endsWith(".sql")) continue
-    const content = readFileSync(new URL(name, migrations))
-    await world.db.query(
-      "INSERT INTO schema_migration (name, checksum) VALUES ($1, $2)",
-      [name, createHash("sha256").update(content).digest("hex")]
-    )
-  }
+  const baseline = "0001_baseline.sql"
+  await world.db.query(
+    "INSERT INTO schema_migration (name, checksum) VALUES ($1, $2)",
+    [
+      baseline,
+      createHash("sha256")
+        .update(readFileSync(new URL(baseline, migrations)))
+        .digest("hex"),
+    ]
+  )
+  await go.prepareDatabase(world.db.url)
   other = await go.start({
     databaseUrl: world.db.url,
     providers: world.providerRoutes,
@@ -193,6 +196,52 @@ test("each finishes an order that the other started", async () => {
   }
 })
 
+test("Go pays a withdrawal that was requested from NestJS", async () => {
+  const wallet = "/v1/agent-wallet"
+  const { token } = agent
+  accepted(
+    await world.api.post(
+      `${wallet}/payout-destination`,
+      { network: "MTN", accountNumber: "0241234567" },
+      { token }
+    )
+  )
+  const { body } = accepted(
+    await world.api.post(
+      `${wallet}/withdrawals`,
+      {
+        netAmountMinor: "1000",
+        network: "MTN",
+        withdrawalToken: await world.withdrawalToken(agent),
+      },
+      { token }
+    )
+  )
+  const recipient = await world.db.value(
+    "SELECT recipient_code FROM transfer_recipient"
+  )
+  accepted(
+    await goApi.post(
+      `/v1/admin/withdrawals/${body.id}/approve`,
+      { reason: "Looks right" },
+      { token: administrator.token }
+    )
+  )
+  await world.settle()
+  const { paystack } = world.providers
+  const [transfer, second] = paystack
+    .sent("POST /transfer")
+    .filter(({ path }) => path === "/transfer")
+  assert.equal(second, undefined)
+  const sent = transfer!.body as { reference: string; recipient: string }
+  assert.equal(sent.recipient, recipient)
+  const paid = paystack.transfer(sent.reference)
+  paid.status = "success"
+  accepted(await world.webhook("transfer.success", paid))
+  const summary = accepted(await goApi.get(`${wallet}/summary`, { token })).body
+  assert.equal(summary.activeHoldsMinor, "0")
+})
+
 test("both answer alike", async () => {
   await world.settle()
   const staff = administrator.token
@@ -217,6 +266,11 @@ test("both answer alike", async () => {
     [`${auth}/prices`, agent.token],
     [`${auth}/orders`, agent.token],
     [`${auth}/sales-summary`, agent.token],
+    ["/v1/agent-wallet/summary", agent.token],
+    ["/v1/agent-wallet/transactions", agent.token],
+    ["/v1/agent-wallet/withdrawals", agent.token],
+    ["/v1/agent-wallet/payout-destination", agent.token],
+    ["/v1/admin/withdrawals", staff],
     [`/v1/sales-channels/web/${agent.webSalesId}`],
   ]
   const [nestStatus, goStatus] = await Promise.all([
@@ -224,7 +278,18 @@ test("both answer alike", async () => {
     goApi.get(order.path, buyer(order)),
   ])
   assert.deepEqual(goStatus.body, nestStatus.body)
-  const answer = ({ status, body }: ApiResponse) => ({ status, body })
+  // NestJS lists a payout and its fee, written together, in any order.
+  const answer = ({ status, body }: ApiResponse) => ({
+    status,
+    body: body.pagination
+      ? {
+          ...body,
+          items: body.items.toSorted((a: { id: string }, b: { id: string }) =>
+            a.id.localeCompare(b.id)
+          ),
+        }
+      : body,
+  })
   for (const [path, token] of reads) {
     const [nest, go] = await Promise.all([
       world.api.get(path, { token }),

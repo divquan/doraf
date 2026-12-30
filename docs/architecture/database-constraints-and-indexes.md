@@ -227,9 +227,10 @@ transaction retry.
 The NestJS order service creates checkouts at serializable isolation with three
 immediate retries, and simultaneous checkouts fail often even with enough stock.
 [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
-chose read-committed with the explicit locks described above for checkout and
-payment acceptance, and the Go service in `apps/api-go` works that way. Each
-transaction takes its locks in one fixed order: idempotency record, product,
-payment attempt, order, reservation, vouchers, wallet. Checkout skips vouchers
+chose read-committed with the explicit locks described above for checkout,
+payment acceptance, and withdrawals, and the Go service in `apps/api-go` works
+that way. Each transaction takes its locks in one fixed order: idempotency
+record, product, payment attempt (or refund, or withdrawal), order, reservation,
+vouchers, wallet. Checkout skips vouchers
 that another transaction holds. If too few remain but enough are still for sale,
 it tries again, up to eight times with random pauses.

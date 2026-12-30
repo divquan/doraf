@@ -2,7 +2,7 @@
 
 ## Status
 
-- **State**: Phases 0 to 5 done (2026-12-30). Phase 6 is next.
+- **State**: Phases 0 to 6 done (2026-12-30). Phase 7 is next.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -118,14 +118,13 @@ problem 6, each has an expected-failure test in
 14. **A price change that overlaps a scheduled one returns 500** instead of 409.
 15. **Large voucher batches are refused.** The request limit is 100 KB, about
     2,000 vouchers.
+16. **A mistyped Mobile Money number looks like an outage.** That, an unknown
+    network, or a wrong merchant code returns 502 instead of 400.
+17. **A payout can go to another account than the approved one.** If the agent
+    changes the payout account between asking and approval, the money goes to
+    the new one, while the withdrawal still shows the old one.
 
-The Go service fixes 1 to 5, 8, 10, and 12 to 15 so far, and the delivery half
-of 7. Problems 2 and 10 remain for the recovery routes, which come in Phase 6.
-
-One smaller thing to settle in Phase 6. The suite records today's behavior:
-
-- A mistyped Mobile Money number, an unknown network, or a wrong merchant code
-  returns 502 instead of 400.
+The Go service fixes all of them. Problem 6 was in the NestJS tests.
 
 ## Target design
 
@@ -239,8 +238,9 @@ One process makes in-memory limits correct.
 
 - Cap request bodies: 64 KB by default, 1 MB for inventory import.
 - Paginate every administration list (finding F-12).
-- Run the invariant audit as SQL aggregates and show the last result on the
-  dashboard, instead of loading every wallet on each page view.
+- Run the invariant audit as SQL aggregates, instead of loading every wallet on
+  each page view. With 200,000 vouchers the slowest query takes 0.1 seconds, so
+  the dashboard shows a fresh result and nothing is stored.
 
 ### Security
 
@@ -412,11 +412,57 @@ them in this service before then.
 **Gate**: concurrent withdrawals cannot overspend, the full contract suite
 passes, and all invariants hold after a randomized run.
 
+**Passed on 2026-12-30.** The new tests are in `cmd/dashchecker`:
+`payouts_test.go`, `random_test.go`, `recovery_test.go`, and `crash_test.go`.
+
+- **Overspending**: 12 withdrawals at once, with a sale and a rejection at the
+  same moment, never take more than the balance. This was repeated 20 times.
+  Without the wallet lock the same test fails.
+- **Contract suite**: all 110 tests pass on the Go service, and every route is
+  covered.
+- **Randomized run**: buyers, agents, staff, Paystack, and the clock act at
+  random and together, while half of the transfer and refund calls are refused or
+  lose their answer. Afterwards our books match what the stand-in for Paystack
+  paid. 18 runs in a row passed.
+- **Crashes**: the process was killed about 330 times during a withdrawal and a
+  refund, before and after each database message. Nobody was paid twice, and
+  nothing was left unfinished.
+- **Both APIs**: Go pays a withdrawal that was requested from NestJS, and the
+  wallet pages answer alike.
+- **Browser**: setting a payout account, withdrawing, approving, and recovering
+  vouchers work through the real web apps. Paystack and Hubtel were stand-ins.
+
+The image is 15.7 MB (6.5 MB compressed), with 17 MB of idle memory and 22 MB at
+peak.
+
+These things differ from the NestJS API on purpose:
+
+- **Unclear transfers**: when Paystack's answer is lost, the same transfer is
+  sent again under the same reference after ten minutes, which Paystack pays at
+  most once.
+- **Unclear refunds**: Paystack would make a repeated refund twice. So the
+  service first looks for the refund at Paystack. If it cannot be found for an
+  hour, it becomes `FAILED` with an alert, and an administrator approves it
+  again.
+- **Transfers that change later**: a transfer that is paid after Paystack said it
+  failed is booked and raises an alert, because the agent may owe that money. A
+  paid transfer is checked for a week in case the money comes back.
+- **Wrong amounts**: a transfer with another amount books nothing and raises an
+  alert.
+- **Refunded orders**: an order without vouchers becomes `REFUNDED` once the
+  money is back.
+- **Recovery**: at most ten codes an hour for one order. The answer does not tell
+  whether an order exists.
+- **Daily check**: the records are checked every day, with an alert when they do
+  not add up.
+
+Migration `0002` adds `withdrawal.transfer_recipient_id` for problem 17.
+
 ### Phase 7: Cut over
 
 - If a database with real data exists by then, teach `migrate` to take it over.
   It can only fill an empty one so far. The two schema differences from Phase 2
-  must be applied, and the baseline recorded as done.
+  must be applied, the baseline recorded as done, and `0002` applied.
 - Deploy to the server and complete one sandbox purchase, refund, withdrawal,
   and voucher recovery through the real web apps.
 - Test a database restore and a voucher decryption from the recovery key.
@@ -437,4 +483,6 @@ Defaults apply unless the product owner says otherwise.
 | Who handles HTTPS? | The Go binary, which avoids a second container. Use a reverse proxy instead if other sites share the server. | Phase 2 |
 | Where do the web apps run? | Unchanged. Only their API address and forwarded-IP header change. | Phase 3 |
 | Does any NestJS database hold real data to keep? | Plan for one: `migrate` takes it over. If not, start empty. | Phase 7 |
+| Where may an agent's money go? | Any Mobile Money account that Paystack can name, as both APIs do today. [ADR-0003](../docs/decisions/ADR-0003-restrict-agent-balance-to-earnings.md) and the wallet documents say only the agent's registered number. One of the two must change. | Phase 7 |
+| Who handles refunds and paid orders without vouchers? | Nobody can from the admin app: it has no screens for them. They need a direct API call until it does. | Phase 7 |
 | Who receives failure alerts, and how? | Email to one owner. Built in Phase 5; needs the address and an email template in Loops. Until then alerts are only in the logs. | Phase 7 |

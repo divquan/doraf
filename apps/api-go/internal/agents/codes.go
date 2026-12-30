@@ -2,16 +2,15 @@ package agents
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/big"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -39,23 +38,23 @@ type codeSent struct {
 }
 
 // allowCode runs before anything depends on whether an account exists.
-func (s *Service) allowCode(to storedPhone) error {
-	return s.codes.Allow("code", string(to.fingerprint), codesPerPhone)
+func (s *Service) allowCode(to Phone) error {
+	return s.codes.Allow("code", string(to.Fingerprint), codesPerPhone)
 }
 
 // phoneFrom reads the number to send a code to, and the agent who has it.
-func (s *Service) phoneFrom(r *http.Request) (to storedPhone, agentID *string, err error) {
+func (s *Service) phoneFrom(r *http.Request) (to Phone, agentID *string, err error) {
 	value, err := httpx.Body(r, readPhone)
 	if err != nil {
 		return to, nil, err
 	}
-	if to, err = protectPhone(s.config.Keys, value); err != nil {
+	if to, err = ProtectPhone(s.config.Keys, value); err != nil {
 		return to, nil, err
 	}
 	if err := s.allowCode(to); err != nil {
 		return to, nil, err
 	}
-	found, err := s.queries.FindAgentByPhone(r.Context(), to.fingerprint)
+	found, err := s.queries.FindAgentByPhone(r.Context(), to.Fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return to, nil, nil
 	}
@@ -81,7 +80,7 @@ func (s *Service) startLogin(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if agentID == nil { // Answer as if there were an account.
-		return httpx.JSON(w, http.StatusCreated, codeSent{newID(), time.Now().Add(s.config.Agents.OTPTTL), to.mask})
+		return httpx.JSON(w, http.StatusCreated, codeSent{uuid.NewV4().String(), time.Now().Add(s.config.Agents.OTPTTL), to.Mask})
 	}
 	return s.sendCode(w, r, signingIn, to, agentID)
 }
@@ -95,7 +94,7 @@ func (s *Service) startWithdrawal(w http.ResponseWriter, r *http.Request, agent 
 	if err != nil {
 		return fmt.Errorf("decrypt the phone number of agent %s: %w", agent.ID, err)
 	}
-	to := storedPhone{number, row.PhoneCiphertext, row.PhoneFingerprint, row.PhoneMask, row.EncryptionKeyID, row.FormatVersion}
+	to := Phone{number, row.PhoneCiphertext, row.PhoneFingerprint, row.PhoneMask, row.EncryptionKeyID, row.FormatVersion}
 	if err := s.allowCode(to); err != nil {
 		return err
 	}
@@ -103,29 +102,25 @@ func (s *Service) startWithdrawal(w http.ResponseWriter, r *http.Request, agent 
 }
 
 // sendCode replaces any earlier code for the same purpose.
-func (s *Service) sendCode(w http.ResponseWriter, r *http.Request, purpose string, to storedPhone, agentID *string) error {
+func (s *Service) sendCode(w http.ResponseWriter, r *http.Request, purpose string, to Phone, agentID *string) error {
 	if s.sms == nil && s.config.Production {
 		return httpx.Unavailable("SMS delivery is not configured", nil)
 	}
-	number, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
-	if err != nil {
-		return err
-	}
-	code := fmt.Sprintf("%06d", number)
-	sent := codeSent{newID(), time.Now().Add(s.config.Agents.OTPTTL), to.mask}
+	code := seal.Code()
+	sent := codeSent{uuid.NewV4().String(), time.Now().Add(s.config.Agents.OTPTTL), to.Mask}
 	ctx := r.Context()
-	_, err = db.InTx(ctx, s.pool, func(tx pgx.Tx) (none struct{}, err error) {
+	_, err := db.InTx(ctx, s.pool, func(tx pgx.Tx) (none struct{}, err error) {
 		queries := s.queries.WithTx(tx)
 		err = queries.CancelChallenges(ctx, agentsdb.CancelChallengesParams{
-			PhoneFingerprint: to.fingerprint, Purpose: purpose,
+			PhoneFingerprint: to.Fingerprint, Purpose: purpose,
 		})
 		if err != nil {
 			return none, err
 		}
 		return none, queries.CreateChallenge(ctx, agentsdb.CreateChallengeParams{
 			ID: sent.ChallengeID, Purpose: purpose, AgentID: agentID,
-			PhoneCiphertext: to.ciphertext, PhoneFingerprint: to.fingerprint, PhoneMask: to.mask,
-			EncryptionKeyID: to.keyID, FormatVersion: to.formatVersion,
+			PhoneCiphertext: to.Ciphertext, PhoneFingerprint: to.Fingerprint, PhoneMask: to.Mask,
+			EncryptionKeyID: to.KeyID, FormatVersion: to.FormatVersion,
 			VerifierFingerprint: s.codeFingerprint(sent.ChallengeID, code),
 			MaxAttempts:         int32(s.config.Agents.OTPMaxAttempts), ExpiresAt: sent.ExpiresAt,
 		})
@@ -134,12 +129,10 @@ func (s *Service) sendCode(w http.ResponseWriter, r *http.Request, purpose strin
 		return err
 	}
 	if s.sms == nil {
-		s.logger.Info("development verification code", slog.String("phone", to.mask), slog.String("code", code))
+		s.logger.Info("development verification code", slog.String("phone", to.Mask), slog.String("code", code))
 		return httpx.JSON(w, http.StatusCreated, sent)
 	}
-	text := fmt.Sprintf("Your Dashchecker verification code is %s. It expires in %d minutes. Do not share this code.",
-		code, int(s.config.Agents.OTPTTL.Minutes()))
-	if _, err := s.sms.Send(ctx, to.number, text, ""); err != nil {
+	if err := s.sms.SendCode(ctx, to.Number, code, s.config.Agents.OTPTTL); err != nil {
 		return httpx.Unavailable("The verification code could not be sent. Try again.", err)
 	}
 	return httpx.JSON(w, http.StatusCreated, sent)
@@ -220,6 +213,18 @@ func (s *Service) verifyWithdrawal(w http.ResponseWriter, r *http.Request, agent
 		return err
 	}
 	return httpx.JSON(w, http.StatusCreated, map[string]any{"withdrawalToken": token, "expiresAt": expiresAt})
+}
+
+// UseWithdrawalToken uses up the token of a verified code as part of tx. It is
+// good for one withdrawal by the agent who asked for the code.
+func (s *Service) UseWithdrawalToken(ctx context.Context, tx pgx.Tx, agentID, token string) error {
+	used, err := s.queries.WithTx(tx).CompleteWithdrawal(ctx, agentsdb.CompleteWithdrawalParams{
+		CompletionTokenFingerprint: s.completionFingerprint(token), AgentID: agentID,
+	})
+	if err == nil && used != 1 {
+		return httpx.Forbidden("A fresh withdrawal verification is required")
+	}
+	return err
 }
 
 type signedIn struct {
@@ -313,13 +318,4 @@ func (s *Service) verifyLogin(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return httpx.JSON(w, http.StatusCreated, result)
-}
-
-// newID returns a random UUID.
-func newID() string {
-	var id [16]byte
-	rand.Read(id[:])
-	id[6] = id[6]&0x0f | 0x40
-	id[8] = id[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
 }

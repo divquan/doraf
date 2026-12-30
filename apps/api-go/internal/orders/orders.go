@@ -11,22 +11,24 @@ import (
 	"github.com/divquan/doraf/apps/api-go/internal/platform/config"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/paystack"
+	"github.com/divquan/doraf/apps/api-go/internal/wallet"
 )
 
 type Service struct {
 	pool     *pgxpool.Pool
 	queries  *ordersdb.Queries
 	vouchers *inventory.Service
+	payouts  *wallet.Service
 	paystack *paystack.Client
 	logger   *slog.Logger
 	settings config.Config
 }
 
 func New(
-	pool *pgxpool.Pool, vouchers *inventory.Service, payments *paystack.Client,
+	pool *pgxpool.Pool, vouchers *inventory.Service, payouts *wallet.Service, payments *paystack.Client,
 	logger *slog.Logger, settings config.Config,
 ) *Service {
-	return &Service{pool, ordersdb.New(pool), vouchers, payments, logger, settings}
+	return &Service{pool, ordersdb.New(pool), vouchers, payouts, payments, logger, settings}
 }
 
 func (s *Service) Routes(router *httpx.Router, people *identity.Service) {

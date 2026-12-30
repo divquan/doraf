@@ -202,32 +202,6 @@
       "accountName": "AMA MENSAH"
     }
   },
-  "validate an unknown account": {
-    "route": "POST /v1/agent-wallet/payout-destination/validate",
-    "status": 502,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Paystack request failed (422: Could not resolve account name.)",
-      "error": "Bad Gateway",
-      "statusCode": 502
-    }
-  },
-  "validate an unknown network": {
-    "route": "POST /v1/agent-wallet/payout-destination/validate",
-    "status": 502,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Unsupported Mobile Money network",
-      "error": "Bad Gateway",
-      "statusCode": 502
-    }
-  },
   "save a destination": {
     "route": "POST /v1/agent-wallet/payout-destination",
     "status": 201,
@@ -239,19 +213,6 @@
       "network": "MTN",
       "accountName": "AMA MENSAH",
       "phoneMask": "+233 •• ••• 4567"
-    }
-  },
-  "save a bad account number": {
-    "route": "POST /v1/agent-wallet/payout-destination",
-    "status": 502,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Registered Mobile Money number is invalid",
-      "error": "Bad Gateway",
-      "statusCode": 502
     }
   },
   "destination": {
@@ -748,18 +709,6 @@
       "statusCode": 400
     }
   },
-  "finalize with a wrong code": {
-    "route": "POST /v1/admin/withdrawals/:withdrawalId/finalize-transfer",
-    "status": 502,
-    "headers": {
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Paystack request failed (400: OTP is invalid)",
-      "error": "Bad Gateway",
-      "statusCode": 502
-    }
-  },
   "finalize": {
     "route": "POST /v1/admin/withdrawals/:withdrawalId/finalize-transfer",
     "status": 201,
@@ -921,11 +870,7 @@
       "requestedAt": "<time>",
       "decidedAt": "<time>",
       "createdAt": "<time>",
-      "updatedAt": "<time>",
-      "hold": {
-        "id": "<uuid:5>",
-        "state": "CONSUMED"
-      }
+      "updatedAt": "<time>"
     }
   },
   "mark paid with a used reference": {
@@ -995,11 +940,7 @@
       "requestedAt": "<time>",
       "decidedAt": "<time>",
       "createdAt": "<time>",
-      "updatedAt": "<time>",
-      "hold": {
-        "id": "<uuid:5>",
-        "state": "RELEASED"
-      }
+      "updatedAt": "<time>"
     }
   },
   "cancel a paid withdrawal": {

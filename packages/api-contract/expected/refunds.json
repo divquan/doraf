@@ -46,7 +46,7 @@
       "amount_minor": "1500",
       "sent": false,
       "attempt_count": 0,
-      "last_error": null
+      "has_error": false
     }
   ],
   "ledger with a second payment": [
@@ -108,7 +108,7 @@
       "amount_minor": "1500",
       "sent": true,
       "attempt_count": 1,
-      "last_error": null
+      "has_error": false
     }
   ],
   "approve twice": {
@@ -130,7 +130,7 @@
       "amount_minor": "1500",
       "sent": true,
       "attempt_count": 1,
-      "last_error": null
+      "has_error": false
     }
   ],
   "refund refused": [
@@ -140,7 +140,7 @@
       "amount_minor": "1500",
       "sent": false,
       "attempt_count": 1,
-      "last_error": "Paystack request failed (400: Transaction has been refunded)"
+      "has_error": true
     }
   ],
   "refund uncertain": [
@@ -150,7 +150,7 @@
       "amount_minor": "1500",
       "sent": false,
       "attempt_count": 1,
-      "last_error": "Paystack request failed (network: Paystack did not respond)"
+      "has_error": true
     }
   ],
   "refund found": [
@@ -160,7 +160,7 @@
       "amount_minor": "1500",
       "sent": true,
       "attempt_count": 1,
-      "last_error": null
+      "has_error": false
     }
   ],
   "status of an exception": {

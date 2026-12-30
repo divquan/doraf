@@ -17,9 +17,11 @@ import (
 // newWorker says who does each kind of work. It fails when a kind has nobody.
 func (a *app) newWorker() (*operations.Worker, error) {
 	handlers := map[string]operations.Handler{
-		operations.DeliveryRequested: a.delivery.Handle,
-		operations.PolicyDue:         a.pricing.PolicyStarted,
-		operations.OverrideDue:       a.pricing.OverrideStarted,
+		operations.DeliveryRequested:  a.delivery.Handle,
+		operations.WithdrawalApproved: a.wallet.Submit,
+		operations.RefundApproved:     a.refunds.Submit,
+		operations.PolicyDue:          a.pricing.PolicyStarted,
+		operations.OverrideDue:        a.pricing.OverrideStarted,
 	}
 	for kind := range operations.Problems {
 		handlers[kind] = a.alerts.Handle
@@ -30,11 +32,14 @@ func (a *app) newWorker() (*operations.Worker, error) {
 	return operations.NewWorker(a.database, a.logger, handlers)
 }
 
-// jobs catch payments that a crash, or a webhook that never came, left behind.
+// jobs catch what a crash, or a webhook that never came, left behind.
 func (a *app) jobs() []operations.Job {
 	return []operations.Job{
 		{Name: "payment-initialization", Every: 2 * time.Minute, Run: a.orders.StartWaiting},
 		{Name: "payment-reconciliation", Every: 5 * time.Minute, Run: a.orders.VerifyWaiting},
+		{Name: "withdrawal-reconciliation", Every: 5 * time.Minute, Run: a.wallet.CheckTransfers},
+		{Name: "refund-reconciliation", Every: 5 * time.Minute, Run: a.refunds.CheckRefunds},
+		{Name: "invariant-audit", Every: 24 * time.Hour, Run: a.reporting.Audit},
 	}
 }
 

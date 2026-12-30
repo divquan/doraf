@@ -26,6 +26,18 @@ import (
 // step is a message to the database: at one, either the message is lost, or it
 // arrives and the answer is lost.
 func TestACrashAtAnyStepLosesNothing(t *testing.T) {
+	survive(t, 2*time.Minute, func(s *shop) { s.checkBooks() }, func(s *shop, api *runningAPI) { s.sellThrough(api) })
+}
+
+// The same while money goes out: a withdrawal, and the refund of a second
+// payment. Nobody may be paid twice.
+func TestACrashWhilePayingLosesNothing(t *testing.T) {
+	survive(t, 2*time.Hour, (*shop).checkPayouts, func(s *shop, api *runningAPI) { s.payOut(api) })
+}
+
+// survive kills the API at each step of a round. After a crash, enough time
+// passes for whatever was left behind to be picked up.
+func survive(t *testing.T, later time.Duration, check func(*shop), round func(*shop, *runningAPI)) {
 	const parts = 4 // that run at the same time, each on every fourth step
 	for part := range parts {
 		for _, arrives := range []bool{false, true} {
@@ -35,7 +47,8 @@ func TestACrashAtAnyStepLosesNothing(t *testing.T) {
 				crashes := 0
 				for step := part + 1; ; step += parts {
 					api := s.startAPI(step, arrives)
-					s.sellThrough(api)
+					api.later = later
+					round(s, api)
 					crashed := api.crashed()
 					api.stop()
 					if t.Failed() {
@@ -46,7 +59,7 @@ func TestACrashAtAnyStepLosesNothing(t *testing.T) {
 					}
 					crashes++
 				}
-				s.checkBooks()
+				check(s)
 				t.Logf("survived %d crashes", crashes)
 				if crashes < 5 {
 					t.Error("the API was hardly ever killed")
@@ -138,6 +151,59 @@ func (s *shop) sellThrough(api *runningAPI) {
 	}
 }
 
+// payOut does what an agent, an administrator, and Paystack do.
+func (s *shop) payOut(api *runningAPI) {
+	s.t.Helper()
+	s.payTo("RCP_1")
+	s.earn(1000 + fee)
+	refund := s.paidTwice()
+	token := s.verified()
+	latest := func() (id string) {
+		_ = s.pool.QueryRow(s.t.Context(), "SELECT id FROM withdrawal WHERE state <> 'SUCCESS'").Scan(&id)
+		return id
+	}
+	api.until("asked for the money", func() bool {
+		api.call("POST", "/v1/agent-wallet/withdrawals",
+			fmt.Sprintf(`{"netAmountMinor":"1000","network":"MTN","withdrawalToken":%q}`, token), bearer(s.agentToken))
+		return latest() != ""
+	})
+	id := latest()
+	approve := func(path string) {
+		api.call("POST", "/v1/admin/"+path+"/approve", `{"reason":"Fine"}`, bearer(s.staffToken))
+	}
+	api.until("paid", func() bool {
+		if s.withdrawal(id) == "REQUESTED" {
+			approve("withdrawals/" + id)
+		}
+		sent := false
+		s.paystack.change(func() {
+			if transfer := s.paystack.transfers[transferOf(id)]; transfer != nil {
+				transfer.Status, sent = "success", true
+			}
+		})
+		if sent {
+			body := fmt.Sprintf(`{"event":"transfer.success","data":{"reference":%q,"status":"success"}}`, transferOf(id))
+			api.call("POST", "/v1/payments/paystack/webhook", body, http.Header{"X-Paystack-Signature": {sign(body)}})
+		}
+		return s.withdrawal(id) == "SUCCESS"
+	})
+	api.until("refunded", func() bool {
+		switch s.refund(refund) {
+		case "REQUESTED", "FAILED":
+			approve("refunds/" + refund)
+		case "PENDING":
+			// Nobody tells the API; its next check finds out.
+			s.finishRefunds("processed")
+			s.pass(time.Hour)
+			s.must(s.app.refunds.CheckRefunds(s.t.Context()))
+		}
+		return s.refund(refund) == "SUCCESS"
+	})
+	api.until("finished", func() bool {
+		return one[int](s, "SELECT count(*) FROM outbox_event WHERE state <> 'DISPATCHED'") == 0
+	})
+}
+
 type runningAPI struct {
 	shop     *shop
 	url      string
@@ -146,6 +212,7 @@ type runningAPI struct {
 	mutex    sync.Mutex
 	process  *exec.Cmd
 	died     chan struct{}
+	later    time.Duration
 	output   lockedBuffer
 }
 
@@ -220,7 +287,7 @@ func (a *runningAPI) until(what string, done func() bool) {
 			return
 		}
 		if a.isDead() {
-			a.shop.pass(2 * time.Minute)
+			a.shop.pass(a.later)
 			a.start()
 		}
 		time.Sleep(5 * time.Millisecond)

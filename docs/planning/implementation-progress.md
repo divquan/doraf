@@ -87,7 +87,11 @@ storefront details, pricing, and order lists. The product owner
 confirmed passkeys on a real device. Phase 4 added voucher stock: each API
 decrypts what the other encrypted. Phase 5 added checkout, payments, background
 work, and delivery: tests kill the service at every step of a purchase and lose
-nothing. Plan 004 provisioning is on hold.
+nothing. Phase 6 added withdrawals, refunds, voucher recovery, and reports, so
+the Go service now covers every route and passes the whole suite. The next slice
+is Phase 7, the cutover. Two things need a decision first: which Mobile Money
+accounts agents may be paid to, and that the admin app has no screens for
+refunds and paid orders without vouchers. Plan 004 provisioning is on hold.
 
 ## Capability status
 

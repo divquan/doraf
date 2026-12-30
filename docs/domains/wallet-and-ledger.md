@@ -162,6 +162,17 @@ match the provider settlement record.
 Webhook and verification processing is idempotent. A provider event cannot
 post, release, or compensate the same withdrawal more than once.
 
+The Go service adds these rules:
+
+- An unclear answer is followed by the same transfer with the same reference,
+  after ten minutes. Paystack pays one reference at most once.
+- A transfer that succeeds after Paystack said it failed is booked and raises an
+  alert. The agent may have withdrawn that money again, so the balance can become
+  negative.
+- A transfer with another amount or currency books nothing and raises an alert.
+- The money goes to the account that was saved when the agent asked, even if they
+  changed it before approval.
+
 ## Reversal while withdrawal is pending
 
 If a sale-payment reversal arrives:

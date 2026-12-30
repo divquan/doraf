@@ -3,6 +3,7 @@ package migrate_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"strings"
 	"sync"
 	"testing"
@@ -56,7 +57,8 @@ func TestAppliesTheRealMigrationsOnceUnderCompetition(t *testing.T) {
 		})
 	}
 	group.Wait()
-	if total := counts[0] + counts[1] + counts[2]; total != 1 {
+	all, _ := fs.Glob(migrations.Files, "*.sql")
+	if total := counts[0] + counts[1] + counts[2]; total != len(all) {
 		t.Errorf("applied %v times", counts)
 	}
 	if err := migrate.Check(t.Context(), connections[0], migrations.Files); err != nil {

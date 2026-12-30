@@ -3,9 +3,7 @@ package orders
 import (
 	"cmp"
 	"net/http"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -66,25 +64,15 @@ type channelDelivery struct {
 	Status  string `json:"status"`
 }
 
-type pagination struct {
-	TotalItems  int64 `json:"totalItems"`
-	TotalPages  int64 `json:"totalPages"`
-	CurrentPage int64 `json:"currentPage"`
-	Limit       int64 `json:"limit"`
-	HasNextPage bool  `json:"hasNextPage"`
-}
-
 // list answers with one page of an agent's orders, or everyone's.
 func (s *Service) list(w http.ResponseWriter, r *http.Request, agentID *string) error {
-	size := min(max(1, queryNumber(r, "limit", 10)), 50)
 	total, err := s.queries.CountOrders(r.Context(), agentID)
 	if err != nil {
 		return err
 	}
-	pages := (total + size - 1) / size
-	page := max(1, min(queryNumber(r, "page", 1), pages))
+	page := httpx.PageOf(r, total)
 	rows, err := s.queries.ListOrders(r.Context(), ordersdb.ListOrdersParams{
-		AgentID: agentID, Size: int32(size), Skip: (page - 1) * size,
+		AgentID: agentID, Size: int32(page.Limit), Skip: page.Skip(),
 	})
 	if err != nil {
 		return err
@@ -100,20 +88,8 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, agentID *string) 
 	}
 	return httpx.JSON(w, http.StatusOK, struct {
 		Items      []order    `json:"items"`
-		Pagination pagination `json:"pagination"`
-	}{items, pagination{total, pages, page, size, page < pages}})
-}
-
-var digits = regexp.MustCompile(`^\d+$`)
-
-// queryNumber ignores anything that is not a number.
-func queryNumber(r *http.Request, name string, fallback int64) int64 {
-	value := r.URL.Query().Get(name)
-	if !digits.MatchString(value) {
-		return fallback
-	}
-	number, _ := strconv.ParseInt(value, 10, 64) // The largest one if it is too big.
-	return number
+		Pagination httpx.Page `json:"pagination"`
+	}{items, page})
 }
 
 // summarizeDelivery reduces messages, each written as channel:state, to one

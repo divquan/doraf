@@ -18,9 +18,13 @@ const quiet = 15 * time.Minute
 // Problems says what each alert is about.
 var Problems = map[string]string{
 	RefundApprovalRequired: "A buyer paid twice for one order. Approve the refund of the second payment.",
-	PaidWithoutStock:       "A buyer paid, but there were not enough vouchers left. Import vouchers or refund the order.",
+	PaidWithoutStock:       "A buyer paid, but there were not enough vouchers left. Refund the order.",
 	PaymentMismatch:        "Paystack reports a payment with another amount or currency than the order. Nothing was sold. Check it in Paystack.",
 	DeliveryFailed:         "A message with vouchers failed or may not have arrived. The buyer can still see them on the order page.",
+	RefundNeedsAttention:   "Paystack did not complete a refund. Check it in Paystack, then approve it again if the buyer still has no money.",
+	TransferMismatch:       "Paystack reports a withdrawal with another amount or currency than was approved. Check it in Paystack.",
+	TransferPaidLate:       "Paystack paid a withdrawal after saying that it had failed. The agent's wallet may now be negative.",
+	RecordsWrong:           "The daily check found records that do not agree. See the dashboard.",
 	WorkFailed:             "Background work failed ten times and has stopped. The logs say why.",
 }
 

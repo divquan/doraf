@@ -11,6 +11,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"math/big"
 )
 
 // Fingerprint is a keyed hash. The label keeps one use of a key apart from
@@ -79,4 +81,10 @@ func Token() string {
 	value := make([]byte, 32)
 	rand.Read(value)
 	return base64.RawURLEncoding.EncodeToString(value)
+}
+
+// Code returns six random digits, for someone to type.
+func Code() string {
+	number, _ := rand.Int(rand.Reader, big.NewInt(1_000_000)) // It never fails.
+	return fmt.Sprintf("%06d", number)
 }

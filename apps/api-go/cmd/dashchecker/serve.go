@@ -27,6 +27,10 @@ import (
 	"github.com/divquan/doraf/apps/api-go/internal/platform/migrate"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/paystack"
 	"github.com/divquan/doraf/apps/api-go/internal/pricing"
+	"github.com/divquan/doraf/apps/api-go/internal/recovery"
+	"github.com/divquan/doraf/apps/api-go/internal/refunds"
+	"github.com/divquan/doraf/apps/api-go/internal/reporting"
+	"github.com/divquan/doraf/apps/api-go/internal/wallet"
 	"github.com/divquan/doraf/apps/api-go/migrations"
 )
 
@@ -70,21 +74,30 @@ type app struct {
 	inventory *inventory.Service
 	orders    *orders.Service
 	delivery  *delivery.Service
+	recovery  *recovery.Service
+	wallet    *wallet.Service
+	refunds   *refunds.Service
+	reporting *reporting.Service
 	alerts    *operations.Alerts
 }
 
 func newApp(database *pgxpool.Pool, settings config.Config, logger *slog.Logger) *app {
 	sms, email := hubtel.New(settings.Hubtel), loops.New(settings.Loops)
+	payments := paystack.New(settings.Paystack)
 	people := identity.New(database, settings.Keys, settings.Internal)
 	prices := pricing.New(database)
 	stock := inventory.New(database, settings.Keys)
+	sellers := agents.New(database, people, prices, sms, logger, settings)
+	payouts := wallet.New(database, sellers, payments, settings.Keys, logger)
 	return &app{
 		database: database, settings: settings, logger: logger,
-		people: people, pricing: prices, inventory: stock,
-		agents:   agents.New(database, people, prices, sms, logger, settings),
-		orders:   orders.New(database, stock, paystack.New(settings.Paystack), logger, settings),
-		delivery: delivery.New(database, stock, sms, email, logger, settings),
-		alerts:   operations.NewAlerts(logger, email, settings.Alerts),
+		people: people, pricing: prices, inventory: stock, agents: sellers, wallet: payouts,
+		orders:    orders.New(database, stock, payouts, payments, logger, settings),
+		delivery:  delivery.New(database, stock, sms, email, logger, settings),
+		recovery:  recovery.New(database, stock, sms, logger, settings),
+		refunds:   refunds.New(database, payments, logger),
+		reporting: reporting.New(database, logger),
+		alerts:    operations.NewAlerts(logger, email, settings.Alerts),
 	}
 }
 
@@ -110,6 +123,10 @@ func (a *app) router() *httpx.Router {
 	a.agents.Routes(router)
 	a.inventory.Routes(router, a.people)
 	a.orders.Routes(router, a.people)
+	a.recovery.Routes(router)
+	a.wallet.Routes(router, a.people)
+	a.refunds.Routes(router, a.people)
+	a.reporting.Routes(router, a.people)
 	return router
 }
 

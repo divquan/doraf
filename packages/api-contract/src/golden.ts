@@ -82,11 +82,15 @@ export class Expected {
         : {}
   }
 
-  /** A response may forbid caching where the recorded one did not. */
+  /**
+   * A response may forbid caching where the recorded one did not. When there is
+   * nothing, NestJS sends an empty body and Go sends the JSON value null.
+   */
   matchResponse(
     name: string,
-    response: { headers: Record<string, string> }
+    response: { headers: Record<string, string>; body: unknown }
   ): void {
+    if (response.body === null) delete response.headers["content-type"]
     const saved = this.saved[name] as typeof response | undefined
     const { "cache-control": caching, ...headers } = response.headers
     const stricter =

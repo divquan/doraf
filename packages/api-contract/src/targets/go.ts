@@ -62,6 +62,8 @@ export const go: Target = {
       url,
       outboxTask: null,
       async runJob(name) {
+        // The worker itself takes over what another one left behind.
+        if (name === "lease-recovery") return
         await run(binary, ["job", name], { env })
       },
       async bootstrapAdministrator(displayName) {

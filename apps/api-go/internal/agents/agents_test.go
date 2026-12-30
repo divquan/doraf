@@ -13,12 +13,12 @@ func TestProtectPhone(t *testing.T) {
 		"024 123 4567": "233241234567", "+233 24-123-4567": "233241234567", "233241234567": "233241234567",
 		"241234567": "", "02412345678": "", "0044 20 7946 0000": "", "": "",
 	} {
-		got, err := protectPhone(keys, value)
-		if got.number != want || (err == nil) != (want != "") {
-			t.Errorf("%q: %q, %v", value, got.number, err)
+		got, err := ProtectPhone(keys, value)
+		if got.Number != want || (err == nil) != (want != "") {
+			t.Errorf("%q: %q, %v", value, got.Number, err)
 		}
-		if want != "" && got.mask != "+233 •• ••• 4567" {
-			t.Errorf("mask %q", got.mask)
+		if want != "" && got.Mask != "+233 •• ••• 4567" {
+			t.Errorf("mask %q", got.Mask)
 		}
 	}
 }

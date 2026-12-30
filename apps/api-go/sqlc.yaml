@@ -40,6 +40,11 @@ sql:
           - { db_type: voucher_allocation_type, go_type: string }
           - { db_type: order_channel_type, go_type: string }
           - { db_type: ledger_entry_type, go_type: string }
+          - { db_type: wallet_hold_state, go_type: string }
+          - { db_type: withdrawal_state, go_type: string }
+          - { db_type: withdrawal_payout_method, go_type: string }
+          - { db_type: refund_state, go_type: string }
+          - { db_type: outbox_state, go_type: string }
   - schema: migrations
     engine: postgresql
     queries: internal/operations/queries.sql
@@ -104,3 +109,27 @@ sql:
         <<: *go
         package: deliverydb
         out: internal/delivery/deliverydb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/recovery/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: recoverydb
+        out: internal/recovery/recoverydb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/refunds/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: refundsdb
+        out: internal/refunds/refundsdb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/reporting/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: reportingdb
+        out: internal/reporting/reportingdb

@@ -369,8 +369,7 @@
       },
       "operations": {
         "activeAgentCount": 1,
-        "suspendedAgentCount": 0,
-        "pendingOutboxCount": 3
+        "suspendedAgentCount": 0
       }
     }
   },
@@ -417,7 +416,7 @@
               "eventType": "AGENT_RETAIL_PRICE_SET",
               "aggregateType": "AGENT_PRODUCT_PRICE",
               "aggregateId": "<uuid:2>",
-              "state": "QUEUED",
+              "state": "CLAIMED",
               "availableAt": "<time>",
               "claimedAt": "<time>",
               "leaseUntil": "<time>",

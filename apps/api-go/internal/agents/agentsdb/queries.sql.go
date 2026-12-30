@@ -53,6 +53,25 @@ func (q *Queries) CompleteRegistration(ctx context.Context, completionTokenFinge
 	return i, err
 }
 
+const completeWithdrawal = `-- name: CompleteWithdrawal :execrows
+UPDATE otp_challenge SET completed_at = now()
+WHERE completion_token_fingerprint = $1 AND purpose = 'AGENT_WITHDRAWAL'
+  AND agent_id = $2::uuid AND completed_at IS NULL AND completion_expires_at > now()
+`
+
+type CompleteWithdrawalParams struct {
+	CompletionTokenFingerprint []byte `json:"completionTokenFingerprint"`
+	AgentID                    string `json:"agentId"`
+}
+
+func (q *Queries) CompleteWithdrawal(ctx context.Context, arg CompleteWithdrawalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, completeWithdrawal, arg.CompletionTokenFingerprint, arg.AgentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const consumeChallenge = `-- name: ConsumeChallenge :execrows
 UPDATE otp_challenge
 SET consumed_at = now(),

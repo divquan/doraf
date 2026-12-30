@@ -7,6 +7,9 @@ import { createTemplate, removeLeftovers } from "./database.ts"
 import { ROUTES } from "./routes.ts"
 import { selectedTarget } from "./targets/index.ts"
 
+/** How the NestJS API is built, and the switch away from it. */
+const NEST_ONLY = ["interop.test.ts", "outbox-task.test.ts"]
+
 // Usage: run.ts [--record] [--only=<test name pattern>] [file name fragments...]
 const args = process.argv.slice(2)
 const record = args.includes("--record")
@@ -14,8 +17,10 @@ const only = args.find((arg) => arg.startsWith("--only="))?.slice(7)
 const fragments = args.filter((arg) => !arg.startsWith("--"))
 
 const testDirectory = fileURLToPath(new URL("../tests/", import.meta.url))
+const target = selectedTarget()
 const files = readdirSync(testDirectory)
   .filter((file) => file.endsWith(".test.ts"))
+  .filter((file) => target.name === "nest" || !NEST_ONLY.includes(file))
   .filter(
     (file) =>
       fragments.length === 0 ||
@@ -23,7 +28,6 @@ const files = readdirSync(testDirectory)
   )
 if (files.length === 0) throw new Error("No test files match")
 
-const target = selectedTarget()
 const coverageDirectory = mkdtempSync(join(tmpdir(), "api-contract-"))
 console.log(`Testing the ${target.name} API with ${files.length} files`)
 
@@ -58,7 +62,7 @@ rmSync(coverageDirectory, { recursive: true })
 if (missing.length > 0) {
   console.error(`Routes not fully covered:\n  ${missing.join("\n  ")}`)
 } else if (complete) {
-  console.log(`All ${ROUTES.length} routes covered`)
+  console.log("Every route is covered")
 }
 process.exitCode = code !== 0 || missing.length > 0 ? 1 : 0
 
@@ -71,7 +75,9 @@ function missingCoverage(): string[] {
         ) as string[]
     )
   )
-  return ROUTES.flatMap(({ route, only, brokenBy }) =>
+  return ROUTES.filter(
+    ({ nestOnly }) => !nestOnly || target.name === "nest"
+  ).flatMap(({ route, only, brokenBy }) =>
     ["accepted", "refused"]
       .filter((outcome) => !only || outcome === only)
       .filter(

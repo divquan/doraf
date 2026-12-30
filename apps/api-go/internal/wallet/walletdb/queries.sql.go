@@ -7,7 +7,151 @@ package walletdb
 
 import (
 	"context"
+	"time"
 )
+
+const claimTransferToCheck = `-- name: ClaimTransferToCheck :one
+UPDATE transfer_attempt SET updated_at = now()
+WHERE id = (
+  SELECT t.id FROM transfer_attempt t
+  WHERE t.updated_at <= now() - greatest(make_interval(secs => $1::float8),
+      CASE t.provider_status WHEN 'success' THEN t.updated_at - t.created_at ELSE (now() - t.created_at) / 10 END)
+    AND t.provider_status NOT IN ('failed', 'reversed', 'abandoned', 'rejected', 'blocked')
+    AND (t.provider_status <> 'success' OR t.updated_at < t.created_at + interval '7 days')
+  ORDER BY t.updated_at LIMIT 1 FOR UPDATE SKIP LOCKED
+)
+RETURNING withdrawal_id
+`
+
+// One that Paystack may still change, asked about less and less often. Even a
+// paid one can come back, so for a week it is asked about whenever its age has
+// doubled.
+func (q *Queries) ClaimTransferToCheck(ctx context.Context, leastSeconds float64) (string, error) {
+	row := q.db.QueryRow(ctx, claimTransferToCheck, leastSeconds)
+	var withdrawal_id string
+	err := row.Scan(&withdrawal_id)
+	return withdrawal_id, err
+}
+
+const consumeHold = `-- name: ConsumeHold :exec
+UPDATE wallet_hold SET state = 'CONSUMED', consumed_at = now()
+WHERE withdrawal_id = $1 AND state = 'ACTIVE'
+`
+
+func (q *Queries) ConsumeHold(ctx context.Context, withdrawalID string) error {
+	_, err := q.db.Exec(ctx, consumeHold, withdrawalID)
+	return err
+}
+
+const countEntries = `-- name: CountEntries :one
+SELECT count(*) FROM ledger_entry l JOIN wallet_account w ON w.id = l.wallet_account_id
+WHERE w.agent_id = $1 AND ($2::text IS NULL OR l.type = $2::text::ledger_entry_type)
+`
+
+type CountEntriesParams struct {
+	AgentID string  `json:"agentId"`
+	Type    *string `json:"type"`
+}
+
+func (q *Queries) CountEntries(ctx context.Context, arg CountEntriesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEntries, arg.AgentID, arg.Type)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createHold = `-- name: CreateHold :exec
+INSERT INTO wallet_hold (wallet_account_id, withdrawal_id, amount_minor)
+SELECT w.wallet_account_id, w.id, w.hold_amount_minor FROM withdrawal w WHERE w.id = $1
+`
+
+func (q *Queries) CreateHold(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, createHold, id)
+	return err
+}
+
+const createTransfer = `-- name: CreateTransfer :exec
+INSERT INTO transfer_attempt (withdrawal_id, provider_reference, recipient_code, provider_status, updated_at)
+VALUES ($1, $2, $3, 'submitting', now())
+`
+
+type CreateTransferParams struct {
+	WithdrawalID      string `json:"withdrawalId"`
+	ProviderReference string `json:"providerReference"`
+	RecipientCode     string `json:"recipientCode"`
+}
+
+func (q *Queries) CreateTransfer(ctx context.Context, arg CreateTransferParams) error {
+	_, err := q.db.Exec(ctx, createTransfer, arg.WithdrawalID, arg.ProviderReference, arg.RecipientCode)
+	return err
+}
+
+const createWithdrawal = `-- name: CreateWithdrawal :one
+INSERT INTO withdrawal (agent_id, wallet_account_id, transfer_recipient_id, destination_mask,
+  network, net_amount_minor, fee_amount_minor, hold_amount_minor, updated_at)
+VALUES ($1, $2, $5::uuid, $3, $4, $6, $7,
+  $6::bigint + $7::bigint, now())
+RETURNING id, state, net_amount_minor::text AS net_amount_minor,
+  fee_amount_minor::text AS fee_amount_minor, hold_amount_minor::text AS hold_amount_minor,
+  destination_mask, network, requested_at
+`
+
+type CreateWithdrawalParams struct {
+	AgentID             string `json:"agentId"`
+	WalletAccountID     string `json:"walletAccountId"`
+	DestinationMask     string `json:"destinationMask"`
+	Network             string `json:"network"`
+	TransferRecipientID string `json:"transferRecipientId"`
+	Net                 int64  `json:"net"`
+	Fee                 int64  `json:"fee"`
+}
+
+type CreateWithdrawalRow struct {
+	ID              string    `json:"id"`
+	State           string    `json:"state"`
+	NetAmountMinor  string    `json:"netAmountMinor"`
+	FeeAmountMinor  string    `json:"feeAmountMinor"`
+	HoldAmountMinor string    `json:"holdAmountMinor"`
+	DestinationMask string    `json:"destinationMask"`
+	Network         string    `json:"network"`
+	RequestedAt     time.Time `json:"requestedAt"`
+}
+
+func (q *Queries) CreateWithdrawal(ctx context.Context, arg CreateWithdrawalParams) (CreateWithdrawalRow, error) {
+	row := q.db.QueryRow(ctx, createWithdrawal,
+		arg.AgentID,
+		arg.WalletAccountID,
+		arg.DestinationMask,
+		arg.Network,
+		arg.TransferRecipientID,
+		arg.Net,
+		arg.Fee,
+	)
+	var i CreateWithdrawalRow
+	err := row.Scan(
+		&i.ID,
+		&i.State,
+		&i.NetAmountMinor,
+		&i.FeeAmountMinor,
+		&i.HoldAmountMinor,
+		&i.DestinationMask,
+		&i.Network,
+		&i.RequestedAt,
+	)
+	return i, err
+}
+
+const creditReturnedPayout = `-- name: CreditReturnedPayout :exec
+INSERT INTO ledger_entry (wallet_account_id, type, amount_minor, currency, source_type, source_id)
+SELECT w.wallet_account_id, 'PAYOUT_COMPENSATION_CREDIT', w.net_amount_minor, w.currency,
+  'WITHDRAWAL_REVERSAL', w.id::text
+FROM withdrawal w WHERE w.id = $1
+`
+
+func (q *Queries) CreditReturnedPayout(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, creditReturnedPayout, id)
+	return err
+}
 
 const creditSale = `-- name: CreditSale :exec
 INSERT INTO ledger_entry (wallet_account_id, order_id, payment_attempt_id, type,
@@ -34,6 +178,469 @@ func (q *Queries) CreditSale(ctx context.Context, arg CreditSaleParams) error {
 	return err
 }
 
+const debitPayout = `-- name: DebitPayout :exec
+INSERT INTO ledger_entry (wallet_account_id, type, amount_minor, currency, source_type, source_id)
+SELECT w.wallet_account_id, entry.type::ledger_entry_type, entry.amount, w.currency, entry.source, w.id::text
+FROM withdrawal w, LATERAL (VALUES
+  ('PAYOUT_DEBIT', -w.net_amount_minor, 'WITHDRAWAL_PAYOUT'),
+  ('PAYOUT_FEE_DEBIT', -w.fee_amount_minor, 'WITHDRAWAL_FEE')
+) AS entry (type, amount, source)
+WHERE w.id = $1
+`
+
+func (q *Queries) DebitPayout(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, debitPayout, id)
+	return err
+}
+
+const decideWithdrawal = `-- name: DecideWithdrawal :exec
+UPDATE withdrawal SET state = $2, payout_method = $3, approved_by_id = $4::uuid,
+  decision_reason = $5::text, decided_at = now(), updated_at = now()
+WHERE id = $1
+`
+
+type DecideWithdrawalParams struct {
+	ID           string `json:"id"`
+	State        string `json:"state"`
+	PayoutMethod string `json:"payoutMethod"`
+	StaffID      string `json:"staffId"`
+	Reason       string `json:"reason"`
+}
+
+func (q *Queries) DecideWithdrawal(ctx context.Context, arg DecideWithdrawalParams) error {
+	_, err := q.db.Exec(ctx, decideWithdrawal,
+		arg.ID,
+		arg.State,
+		arg.PayoutMethod,
+		arg.StaffID,
+		arg.Reason,
+	)
+	return err
+}
+
+const findTransfer = `-- name: FindTransfer :one
+SELECT withdrawal_id FROM transfer_attempt WHERE provider_reference = $1
+`
+
+func (q *Queries) FindTransfer(ctx context.Context, providerReference string) (string, error) {
+	row := q.db.QueryRow(ctx, findTransfer, providerReference)
+	var withdrawal_id string
+	err := row.Scan(&withdrawal_id)
+	return withdrawal_id, err
+}
+
+const getAgentStatus = `-- name: GetAgentStatus :one
+SELECT status FROM agent WHERE id = $1
+`
+
+func (q *Queries) GetAgentStatus(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, getAgentStatus, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
+const getBalance = `-- name: GetBalance :one
+SELECT
+  COALESCE((SELECT sum(l.amount_minor) FROM ledger_entry l JOIN wallet_account w ON w.id = l.wallet_account_id
+    WHERE w.agent_id = $1), 0)::bigint AS ledger,
+  COALESCE((SELECT sum(h.amount_minor) FROM wallet_hold h JOIN wallet_account w ON w.id = h.wallet_account_id
+    WHERE w.agent_id = $1 AND h.state = 'ACTIVE'), 0)::bigint AS held
+`
+
+type GetBalanceRow struct {
+	Ledger int64 `json:"ledger"`
+	Held   int64 `json:"held"`
+}
+
+// Zeros for an agent who has no wallet yet.
+func (q *Queries) GetBalance(ctx context.Context, agentID string) (GetBalanceRow, error) {
+	row := q.db.QueryRow(ctx, getBalance, agentID)
+	var i GetBalanceRow
+	err := row.Scan(&i.Ledger, &i.Held)
+	return i, err
+}
+
+const getDestination = `-- name: GetDestination :one
+SELECT id, network, COALESCE(account_name, '')::text AS account_name, phone_mask, created_at
+FROM transfer_recipient WHERE agent_id = $1 AND active
+ORDER BY created_at DESC LIMIT 1
+`
+
+type GetDestinationRow struct {
+	ID          string    `json:"id"`
+	Network     string    `json:"network"`
+	AccountName string    `json:"accountName"`
+	PhoneMask   string    `json:"phoneMask"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+func (q *Queries) GetDestination(ctx context.Context, agentID string) (GetDestinationRow, error) {
+	row := q.db.QueryRow(ctx, getDestination, agentID)
+	var i GetDestinationRow
+	err := row.Scan(
+		&i.ID,
+		&i.Network,
+		&i.AccountName,
+		&i.PhoneMask,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getRecipientCode = `-- name: GetRecipientCode :one
+SELECT r.recipient_code FROM withdrawal w JOIN transfer_recipient r ON r.agent_id = w.agent_id
+WHERE w.id = $1 AND (r.id = w.transfer_recipient_id
+  OR w.transfer_recipient_id IS NULL AND r.created_at <= w.requested_at)
+ORDER BY r.created_at DESC LIMIT 1
+`
+
+// The NestJS API did not save the recipient, but it was the newest one then.
+func (q *Queries) GetRecipientCode(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, getRecipientCode, id)
+	var recipient_code string
+	err := row.Scan(&recipient_code)
+	return recipient_code, err
+}
+
+const getTransfer = `-- name: GetTransfer :one
+SELECT t.provider_reference, t.recipient_code, t.transfer_code, t.provider_status, w.state,
+  w.net_amount_minor
+FROM transfer_attempt t JOIN withdrawal w ON w.id = t.withdrawal_id
+WHERE t.withdrawal_id = $1
+`
+
+type GetTransferRow struct {
+	ProviderReference string  `json:"providerReference"`
+	RecipientCode     string  `json:"recipientCode"`
+	TransferCode      *string `json:"transferCode"`
+	ProviderStatus    string  `json:"providerStatus"`
+	State             string  `json:"state"`
+	NetAmountMinor    int64   `json:"netAmountMinor"`
+}
+
+func (q *Queries) GetTransfer(ctx context.Context, withdrawalID string) (GetTransferRow, error) {
+	row := q.db.QueryRow(ctx, getTransfer, withdrawalID)
+	var i GetTransferRow
+	err := row.Scan(
+		&i.ProviderReference,
+		&i.RecipientCode,
+		&i.TransferCode,
+		&i.ProviderStatus,
+		&i.State,
+		&i.NetAmountMinor,
+	)
+	return i, err
+}
+
+const getWithdrawal = `-- name: GetWithdrawal :one
+SELECT id, agent_id, wallet_account_id, destination_mask, network,
+  net_amount_minor::text AS net_amount_minor, fee_amount_minor::text AS fee_amount_minor,
+  hold_amount_minor::text AS hold_amount_minor, currency, state, payout_method, approved_by_id,
+  manual_paid_by_id, manual_paid_at, manual_reference, decision_reason, requested_at, decided_at,
+  created_at, updated_at
+FROM withdrawal WHERE withdrawal.id = $1
+`
+
+type GetWithdrawalRow struct {
+	ID              string     `json:"id"`
+	AgentID         string     `json:"agentId"`
+	WalletAccountID string     `json:"walletAccountId"`
+	DestinationMask string     `json:"destinationMask"`
+	Network         string     `json:"network"`
+	NetAmountMinor  string     `json:"netAmountMinor"`
+	FeeAmountMinor  string     `json:"feeAmountMinor"`
+	HoldAmountMinor string     `json:"holdAmountMinor"`
+	Currency        string     `json:"currency"`
+	State           string     `json:"state"`
+	PayoutMethod    string     `json:"payoutMethod"`
+	ApprovedByID    *string    `json:"approvedById"`
+	ManualPaidByID  *string    `json:"manualPaidById"`
+	ManualPaidAt    *time.Time `json:"manualPaidAt"`
+	ManualReference *string    `json:"manualReference"`
+	DecisionReason  *string    `json:"decisionReason"`
+	RequestedAt     time.Time  `json:"requestedAt"`
+	DecidedAt       *time.Time `json:"decidedAt"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
+}
+
+func (q *Queries) GetWithdrawal(ctx context.Context, id string) (GetWithdrawalRow, error) {
+	row := q.db.QueryRow(ctx, getWithdrawal, id)
+	var i GetWithdrawalRow
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.WalletAccountID,
+		&i.DestinationMask,
+		&i.Network,
+		&i.NetAmountMinor,
+		&i.FeeAmountMinor,
+		&i.HoldAmountMinor,
+		&i.Currency,
+		&i.State,
+		&i.PayoutMethod,
+		&i.ApprovedByID,
+		&i.ManualPaidByID,
+		&i.ManualPaidAt,
+		&i.ManualReference,
+		&i.DecisionReason,
+		&i.RequestedAt,
+		&i.DecidedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listAgentWithdrawals = `-- name: ListAgentWithdrawals :many
+SELECT id, state, payout_method, manual_reference, net_amount_minor::text AS net_amount_minor,
+  fee_amount_minor::text AS fee_amount_minor, hold_amount_minor::text AS hold_amount_minor,
+  destination_mask, network, requested_at, decided_at, decision_reason
+FROM withdrawal WHERE agent_id = $1
+ORDER BY requested_at DESC, id LIMIT 100
+`
+
+type ListAgentWithdrawalsRow struct {
+	ID              string     `json:"id"`
+	State           string     `json:"state"`
+	PayoutMethod    string     `json:"payoutMethod"`
+	ManualReference *string    `json:"manualReference"`
+	NetAmountMinor  string     `json:"netAmountMinor"`
+	FeeAmountMinor  string     `json:"feeAmountMinor"`
+	HoldAmountMinor string     `json:"holdAmountMinor"`
+	DestinationMask string     `json:"destinationMask"`
+	Network         string     `json:"network"`
+	RequestedAt     time.Time  `json:"requestedAt"`
+	DecidedAt       *time.Time `json:"decidedAt"`
+	DecisionReason  *string    `json:"decisionReason"`
+}
+
+func (q *Queries) ListAgentWithdrawals(ctx context.Context, agentID string) ([]ListAgentWithdrawalsRow, error) {
+	rows, err := q.db.Query(ctx, listAgentWithdrawals, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentWithdrawalsRow
+	for rows.Next() {
+		var i ListAgentWithdrawalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.State,
+			&i.PayoutMethod,
+			&i.ManualReference,
+			&i.NetAmountMinor,
+			&i.FeeAmountMinor,
+			&i.HoldAmountMinor,
+			&i.DestinationMask,
+			&i.Network,
+			&i.RequestedAt,
+			&i.DecidedAt,
+			&i.DecisionReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEntries = `-- name: ListEntries :many
+SELECT l.id, l.type, l.amount_minor::text AS amount_minor, l.currency, l.created_at,
+  o.public_reference
+FROM ledger_entry l
+JOIN wallet_account w ON w.id = l.wallet_account_id
+LEFT JOIN "order" o ON o.id = l.order_id
+WHERE w.agent_id = $1 AND ($2::text IS NULL OR l.type = $2::text::ledger_entry_type)
+ORDER BY l.created_at DESC, l.type, l.id
+LIMIT $3::int OFFSET $4::bigint
+`
+
+type ListEntriesParams struct {
+	AgentID string  `json:"agentId"`
+	Type    *string `json:"type"`
+	Size    int32   `json:"size"`
+	Skip    int64   `json:"skip"`
+}
+
+type ListEntriesRow struct {
+	ID              string    `json:"id"`
+	Type            string    `json:"type"`
+	AmountMinor     string    `json:"amountMinor"`
+	Currency        string    `json:"currency"`
+	CreatedAt       time.Time `json:"createdAt"`
+	PublicReference *string   `json:"publicReference"`
+}
+
+func (q *Queries) ListEntries(ctx context.Context, arg ListEntriesParams) ([]ListEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listEntries,
+		arg.AgentID,
+		arg.Type,
+		arg.Size,
+		arg.Skip,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEntriesRow
+	for rows.Next() {
+		var i ListEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.AmountMinor,
+			&i.Currency,
+			&i.CreatedAt,
+			&i.PublicReference,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWithdrawals = `-- name: ListWithdrawals :many
+SELECT w.id, w.state, w.payout_method, w.net_amount_minor::text AS net_amount_minor,
+  w.fee_amount_minor::text AS fee_amount_minor, w.hold_amount_minor::text AS hold_amount_minor,
+  w.destination_mask, w.network, w.requested_at, w.decision_reason, w.manual_paid_at,
+  w.manual_reference, a.id AS agent_id, a.name AS agent_name, a.phone_mask AS agent_phone_mask,
+  a.status AS agent_status, u.display_name AS manual_paid_by_name,
+  t.provider_status AS transfer_status, t.updated_at AS transfer_updated_at
+FROM withdrawal w
+JOIN agent a ON a.id = w.agent_id
+LEFT JOIN internal_user u ON u.id = w.manual_paid_by_id
+LEFT JOIN transfer_attempt t ON t.withdrawal_id = w.id
+ORDER BY w.requested_at DESC, w.id LIMIT 100
+`
+
+type ListWithdrawalsRow struct {
+	ID                string     `json:"id"`
+	State             string     `json:"state"`
+	PayoutMethod      string     `json:"payoutMethod"`
+	NetAmountMinor    string     `json:"netAmountMinor"`
+	FeeAmountMinor    string     `json:"feeAmountMinor"`
+	HoldAmountMinor   string     `json:"holdAmountMinor"`
+	DestinationMask   string     `json:"destinationMask"`
+	Network           string     `json:"network"`
+	RequestedAt       time.Time  `json:"requestedAt"`
+	DecisionReason    *string    `json:"decisionReason"`
+	ManualPaidAt      *time.Time `json:"manualPaidAt"`
+	ManualReference   *string    `json:"manualReference"`
+	AgentID           string     `json:"agentId"`
+	AgentName         string     `json:"agentName"`
+	AgentPhoneMask    string     `json:"agentPhoneMask"`
+	AgentStatus       string     `json:"agentStatus"`
+	ManualPaidByName  *string    `json:"manualPaidByName"`
+	TransferStatus    *string    `json:"transferStatus"`
+	TransferUpdatedAt *time.Time `json:"transferUpdatedAt"`
+}
+
+func (q *Queries) ListWithdrawals(ctx context.Context) ([]ListWithdrawalsRow, error) {
+	rows, err := q.db.Query(ctx, listWithdrawals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWithdrawalsRow
+	for rows.Next() {
+		var i ListWithdrawalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.State,
+			&i.PayoutMethod,
+			&i.NetAmountMinor,
+			&i.FeeAmountMinor,
+			&i.HoldAmountMinor,
+			&i.DestinationMask,
+			&i.Network,
+			&i.RequestedAt,
+			&i.DecisionReason,
+			&i.ManualPaidAt,
+			&i.ManualReference,
+			&i.AgentID,
+			&i.AgentName,
+			&i.AgentPhoneMask,
+			&i.AgentStatus,
+			&i.ManualPaidByName,
+			&i.TransferStatus,
+			&i.TransferUpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAgent = `-- name: LockAgent :exec
+SELECT FROM agent WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockAgent(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, lockAgent, id)
+	return err
+}
+
+const lockWallet = `-- name: LockWallet :one
+SELECT id FROM wallet_account WHERE agent_id = $1 FOR NO KEY UPDATE
+`
+
+// Withdrawals of one agent take turns here. A sale can still be credited.
+func (q *Queries) LockWallet(ctx context.Context, agentID string) (string, error) {
+	row := q.db.QueryRow(ctx, lockWallet, agentID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockWithdrawal = `-- name: LockWithdrawal :one
+SELECT w.id, w.agent_id, w.wallet_account_id, w.net_amount_minor, w.fee_amount_minor, w.currency,
+  w.state, w.manual_paid_at, h.state AS hold_state
+FROM withdrawal w JOIN wallet_hold h ON h.withdrawal_id = w.id
+WHERE w.id = $1 FOR UPDATE
+`
+
+type LockWithdrawalRow struct {
+	ID              string     `json:"id"`
+	AgentID         string     `json:"agentId"`
+	WalletAccountID string     `json:"walletAccountId"`
+	NetAmountMinor  int64      `json:"netAmountMinor"`
+	FeeAmountMinor  int64      `json:"feeAmountMinor"`
+	Currency        string     `json:"currency"`
+	State           string     `json:"state"`
+	ManualPaidAt    *time.Time `json:"manualPaidAt"`
+	HoldState       string     `json:"holdState"`
+}
+
+func (q *Queries) LockWithdrawal(ctx context.Context, id string) (LockWithdrawalRow, error) {
+	row := q.db.QueryRow(ctx, lockWithdrawal, id)
+	var i LockWithdrawalRow
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.WalletAccountID,
+		&i.NetAmountMinor,
+		&i.FeeAmountMinor,
+		&i.Currency,
+		&i.State,
+		&i.ManualPaidAt,
+		&i.HoldState,
+	)
+	return i, err
+}
+
 const openWallet = `-- name: OpenWallet :exec
 INSERT INTO wallet_account (agent_id, updated_at) VALUES ($1, now())
 ON CONFLICT (agent_id) DO NOTHING
@@ -41,5 +648,119 @@ ON CONFLICT (agent_id) DO NOTHING
 
 func (q *Queries) OpenWallet(ctx context.Context, agentID string) error {
 	_, err := q.db.Exec(ctx, openWallet, agentID)
+	return err
+}
+
+const recordManualPayout = `-- name: RecordManualPayout :exec
+UPDATE withdrawal SET state = 'SUCCESS', manual_paid_by_id = $2::uuid,
+  manual_paid_at = now(), manual_reference = $3::text,
+  decision_reason = COALESCE($4, decision_reason), updated_at = now()
+WHERE id = $1
+`
+
+type RecordManualPayoutParams struct {
+	ID        string  `json:"id"`
+	StaffID   string  `json:"staffId"`
+	Reference string  `json:"reference"`
+	Reason    *string `json:"reason"`
+}
+
+func (q *Queries) RecordManualPayout(ctx context.Context, arg RecordManualPayoutParams) error {
+	_, err := q.db.Exec(ctx, recordManualPayout,
+		arg.ID,
+		arg.StaffID,
+		arg.Reference,
+		arg.Reason,
+	)
+	return err
+}
+
+const releaseHold = `-- name: ReleaseHold :exec
+UPDATE wallet_hold SET state = 'RELEASED', released_at = now()
+WHERE withdrawal_id = $1 AND state = 'ACTIVE'
+`
+
+func (q *Queries) ReleaseHold(ctx context.Context, withdrawalID string) error {
+	_, err := q.db.Exec(ctx, releaseHold, withdrawalID)
+	return err
+}
+
+const retireDestinations = `-- name: RetireDestinations :exec
+UPDATE transfer_recipient SET active = false, updated_at = now() WHERE agent_id = $1 AND active
+`
+
+func (q *Queries) RetireDestinations(ctx context.Context, agentID string) error {
+	_, err := q.db.Exec(ctx, retireDestinations, agentID)
+	return err
+}
+
+const saveDestination = `-- name: SaveDestination :execrows
+INSERT INTO transfer_recipient (agent_id, network, account_name, phone_ciphertext,
+  phone_fingerprint, phone_mask, recipient_code, updated_at)
+VALUES ($1, $2, $7::text, $3, $4, $5, $6, now())
+ON CONFLICT (recipient_code) DO UPDATE SET active = true, account_name = excluded.account_name,
+  updated_at = now()
+WHERE transfer_recipient.agent_id = excluded.agent_id
+`
+
+type SaveDestinationParams struct {
+	AgentID          string `json:"agentId"`
+	Network          string `json:"network"`
+	PhoneCiphertext  []byte `json:"phoneCiphertext"`
+	PhoneFingerprint []byte `json:"phoneFingerprint"`
+	PhoneMask        string `json:"phoneMask"`
+	RecipientCode    string `json:"recipientCode"`
+	AccountName      string `json:"accountName"`
+}
+
+// Paystack gives the same recipient again for the same account. No row means
+// that another agent has it.
+func (q *Queries) SaveDestination(ctx context.Context, arg SaveDestinationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveDestination,
+		arg.AgentID,
+		arg.Network,
+		arg.PhoneCiphertext,
+		arg.PhoneFingerprint,
+		arg.PhoneMask,
+		arg.RecipientCode,
+		arg.AccountName,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setState = `-- name: SetState :exec
+UPDATE withdrawal SET state = $2, decision_reason = COALESCE($3, decision_reason),
+  updated_at = now()
+WHERE id = $1
+`
+
+type SetStateParams struct {
+	ID     string  `json:"id"`
+	State  string  `json:"state"`
+	Reason *string `json:"reason"`
+}
+
+func (q *Queries) SetState(ctx context.Context, arg SetStateParams) error {
+	_, err := q.db.Exec(ctx, setState, arg.ID, arg.State, arg.Reason)
+	return err
+}
+
+const setTransfer = `-- name: SetTransfer :exec
+UPDATE transfer_attempt SET provider_status = $2,
+  transfer_code = COALESCE($3, transfer_code), updated_at = now()
+WHERE withdrawal_id = $1
+`
+
+type SetTransferParams struct {
+	WithdrawalID   string  `json:"withdrawalId"`
+	ProviderStatus string  `json:"providerStatus"`
+	TransferCode   *string `json:"transferCode"`
+}
+
+func (q *Queries) SetTransfer(ctx context.Context, arg SetTransferParams) error {
+	_, err := q.db.Exec(ctx, setTransfer, arg.WithdrawalID, arg.ProviderStatus, arg.TransferCode)
 	return err
 }

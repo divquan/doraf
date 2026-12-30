@@ -75,7 +75,7 @@ async function approve(refundId: string): Promise<void> {
 function refund(refundId: string): Promise<object[]> {
   return world.db.query(
     `SELECT state, reason, amount_minor, provider_reference IS NOT NULL AS sent,
-            attempt_count, last_error
+            attempt_count, last_error IS NOT NULL AS has_error
      FROM refund WHERE id = $1`,
     [refundId]
   )
@@ -188,7 +188,7 @@ async function releaseClaim(eventType: string): Promise<void> {
     `UPDATE outbox_event
      SET state = 'PENDING', claim_token = NULL, claimed_at = NULL,
          lease_until = NULL, available_at = now() + interval '1 hour'
-     WHERE event_type = $1 AND state IN ('CLAIMED', 'QUEUED')`,
+     WHERE event_type = $1 AND state::text IN ('CLAIMED', 'QUEUED')`,
     [eventType]
   )
 }

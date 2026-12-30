@@ -24,7 +24,7 @@ var ErrBusy = errors.New("another transaction is using what this one needs")
 // Every transaction locks rows in this order, and skips what it does not need:
 //  1. idempotency record
 //  2. product
-//  3. payment attempt
+//  3. payment attempt, refund, or withdrawal
 //  4. order
 //  5. reservation
 //  6. vouchers, which checkout never waits for

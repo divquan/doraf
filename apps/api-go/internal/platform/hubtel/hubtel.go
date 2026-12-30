@@ -63,3 +63,11 @@ func (c *Client) Send(ctx context.Context, to, content, reference string) (strin
 	}
 	return cmp.Or(result.MessageID, result.Data.MessageID), nil
 }
+
+// SendCode sends a code that proves who has the phone.
+func (c *Client) SendCode(ctx context.Context, to, code string, validFor time.Duration) error {
+	_, err := c.Send(ctx, to, fmt.Sprintf(
+		"Your Dashchecker verification code is %s. It expires in %d minutes. Do not share this code.",
+		code, int(validFor.Minutes())), "")
+	return err
+}

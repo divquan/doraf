@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 	"uuid"
 
@@ -341,8 +342,8 @@ func (s *Service) fulfill(
 	)
 }
 
-// webhook is where Paystack reports what happened to a payment. An error makes
-// Paystack send it again.
+// webhook is where Paystack reports what happened to a payment or a payout. An
+// error makes Paystack send it again.
 func (s *Service) webhook(w http.ResponseWriter, r *http.Request) error {
 	body, err := httpx.RawBody(r)
 	if err != nil {
@@ -363,6 +364,9 @@ func (s *Service) webhook(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Service) hear(ctx context.Context, body []byte, event paystack.Event) error {
 	about := event.Transaction
+	if strings.HasPrefix(event.Type, "transfer.") {
+		return s.payouts.Hear(ctx, about.Reference)
+	}
 	metadata, err := json.Marshal(map[string]string{"providerStatus": about.Status})
 	if err != nil {
 		return err

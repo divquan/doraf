@@ -1,5 +1,9 @@
 -    'QUEUED',
++    OR NEW.transfer_recipient_id IS DISTINCT FROM OLD.transfer_recipient_id
 -    CONSTRAINT outbox_event_claim_state_valid CHECK (((state = ANY (ARRAY['CLAIMED'::public.outbox_state, 'QUEUED'::public.outbox_state])) = ((claimed_at IS NOT NULL) AND (claim_token IS NOT NULL) AND (lease_until IS NOT NULL)))),
 +    CONSTRAINT outbox_event_claim_state_valid CHECK (((state = 'CLAIMED'::public.outbox_state) = ((claimed_at IS NOT NULL) AND (claim_token IS NOT NULL) AND (lease_until IS NOT NULL)))),
 -    destination_mask character varying(32) NOT NULL,
 +    destination_mask character varying(160) NOT NULL,
++    transfer_recipient_id uuid,
++ALTER TABLE ONLY public.withdrawal
++    ADD CONSTRAINT withdrawal_transfer_recipient_id_fkey FOREIGN KEY (transfer_recipient_id) REFERENCES public.transfer_recipient(id) ON UPDATE CASCADE ON DELETE RESTRICT;

@@ -75,11 +75,7 @@ jobs:
       - run: pnpm --filter @dashchecker/api-go build
       - run: pnpm --filter @workspace/api-contract typecheck
       - run: pnpm --filter @workspace/api-contract test
-      # Widen this as each phase adds routes, until it runs everything.
-      - name: The parts of the suite the Go service covers so far
-        run: >-
-          pnpm --filter @workspace/api-contract test
-          platform internal-auth agents pricing.test limits inventory
-          orders load scheduled
+      - name: The same suite against the Go service
+        run: pnpm --filter @workspace/api-contract test
         env:
           CONTRACT_TARGET: go

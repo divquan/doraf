@@ -7,6 +7,10 @@ const (
 	// A message with vouchers must go out.
 	DeliveryRequested = "DELIVERY_MESSAGE_REQUESTED"
 
+	// An administrator let money go out.
+	WithdrawalApproved = "WITHDRAWAL_SUBMISSION_REQUIRED"
+	RefundApproved     = "REFUND_SUBMISSION_REQUIRED"
+
 	// A price that was set in advance starts now.
 	PolicyDue   = "PRODUCT_PRICING_POLICY_ACTIVATION_DUE"
 	OverrideDue = "AGENT_PRICING_OVERRIDE_ACTIVATION_DUE"
@@ -17,6 +21,10 @@ const (
 	PaymentMismatch        = "PAYMENT_MISMATCH"
 	DeliveryFailed         = "DELIVERY_FAILED"
 	WorkFailed             = "OUTBOX_EVENT_FAILED"
+	RefundNeedsAttention   = "REFUND_NEEDS_ATTENTION"
+	TransferMismatch       = "TRANSFER_MISMATCH"
+	TransferPaidLate       = "TRANSFER_PAID_LATE"
+	RecordsWrong           = "INVARIANT_DISCREPANCY"
 )
 
 // Recorded events need no work. The audit trail or the price itself already
@@ -37,8 +45,9 @@ var Recorded = []string{
 // EventTypes is every event that Enqueue accepts. NewWorker insists on a
 // handler for each, so none can wait forever.
 var EventTypes = append([]string{
-	DeliveryRequested, PolicyDue, OverrideDue,
+	DeliveryRequested, WithdrawalApproved, RefundApproved, PolicyDue, OverrideDue,
 	RefundApprovalRequired, PaidWithoutStock, PaymentMismatch, DeliveryFailed, WorkFailed,
+	RefundNeedsAttention, TransferMismatch, TransferPaidLate, RecordsWrong,
 }, Recorded...)
 
 // Ignore handles an event that needs no work.

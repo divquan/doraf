@@ -53,6 +53,7 @@ type shop struct {
 	productID  string
 	agentID    string
 	staffToken string
+	agentToken string
 	path       string // of its orders
 	serials    atomic.Int64
 	buyers     atomic.Int64
@@ -112,6 +113,10 @@ func newShop(t *testing.T, stock int) *shop {
 		INSERT INTO session (internal_user_id, token_fingerprint, authentication_strength, authenticated_at, step_up_at, expires_at)
 		SELECT id, $1, 'PHISHING_RESISTANT', now(), now(), now() + interval '1 day' FROM staff`,
 		seal.Fingerprint(settings.Keys.SessionFingerprint, "dashchecker:session:v1", s.staffToken))
+	s.agentToken = seal.Token()
+	s.do(`INSERT INTO session (agent_id, token_fingerprint, authentication_strength, authenticated_at, expires_at)
+		VALUES ($1, $2, 'OTP', now(), now() + interval '1 day')`, s.agentID,
+		seal.Fingerprint(settings.Keys.SessionFingerprint, "dashchecker:session:v1", s.agentToken))
 	if stock > 0 {
 		s.restock(stock)
 	}
@@ -256,7 +261,9 @@ func (s *shop) pass(time time.Duration) {
 		UPDATE delivery_message SET next_attempt_at = next_attempt_at - @;
 		UPDATE inventory_reservation SET created_at = created_at - @, expires_at = expires_at - @;
 		UPDATE payment_attempt SET created_at = created_at - @, authorization_expires_at = authorization_expires_at - @,
-			next_reconciliation_at = next_reconciliation_at - @;`,
+			next_reconciliation_at = next_reconciliation_at - @;
+		UPDATE transfer_attempt SET created_at = created_at - @, updated_at = updated_at - @;
+		UPDATE refund SET approved_at = approved_at - @, next_reconciliation_at = next_reconciliation_at - @;`,
 		"@", fmt.Sprintf("interval '%d milliseconds'", time.Milliseconds())), pgx.QueryExecModeSimpleProtocol)
 	s.must(err)
 }
@@ -281,11 +288,30 @@ func (s *shop) checkBooks() {
 			AND quantity <> (SELECT count(*) FROM delivery_message m WHERE m.order_id = o.id)`,
 		"credits for orders that are not complete": `SELECT count(*) FROM ledger_entry l JOIN "order" o ON o.id = l.order_id
 			WHERE fulfillment_state <> 'COMPLETE'`,
-		"paid orders without an accepted payment": `SELECT count(*) FROM "order" o WHERE (payment_state = 'PAID') <>
+		"paid orders without an accepted payment": `SELECT count(*) FROM "order" o WHERE (payment_state <> 'UNPAID') <>
 			(1 = (SELECT count(*) FROM payment_attempt a WHERE a.order_id = o.id AND a.state = 'SUCCESS'
 				AND a.classification = 'ACCEPTED' AND a.id = o.accepted_payment_attempt_id))`,
 		"payments that are neither accepted nor refunded": `SELECT count(*) FROM payment_attempt a WHERE state = 'SUCCESS'
-			AND (classification = 'EXCESS') <> EXISTS (SELECT FROM refund r WHERE r.payment_attempt_id = a.id)`,
+			AND (classification = 'EXCESS') <> EXISTS (SELECT FROM refund r
+				WHERE r.payment_attempt_id = a.id AND r.reason = 'EXCESS_PAYMENT')`,
+		"orders that say they were refunded and were not, or the reverse": `SELECT count(*) FROM "order" o
+			WHERE (payment_state = 'FULLY_REFUNDED' AND fulfillment_state = 'REFUNDED') <> EXISTS (SELECT FROM refund r
+				WHERE r.order_id = o.id AND r.reason = 'UNFULFILLABLE_PAID_ORDER' AND r.state = 'SUCCESS')`,
+		"wallets that owe more than they have": `SELECT count(*) FROM wallet_account w
+			WHERE (SELECT COALESCE(sum(amount_minor), 0) FROM ledger_entry l WHERE l.wallet_account_id = w.id) <
+				(SELECT COALESCE(sum(amount_minor), 0) FROM wallet_hold h WHERE h.wallet_account_id = w.id AND h.state = 'ACTIVE')`,
+		"withdrawals whose hold does not fit their state": `SELECT count(*) FROM withdrawal w JOIN wallet_hold h ON h.withdrawal_id = w.id
+			WHERE h.state <> ALL (CASE
+				WHEN w.state IN ('REQUESTED', 'APPROVED', 'AWAITING_MANUAL_PAYMENT', 'SUBMITTED', 'PENDING', 'AWAITING_MERCHANT_OTP')
+					THEN ARRAY['ACTIVE']::wallet_hold_state[]
+				WHEN w.state = 'SUCCESS' THEN ARRAY['CONSUMED']::wallet_hold_state[]
+				WHEN w.state = 'REVERSED' THEN ARRAY['CONSUMED', 'RELEASED']::wallet_hold_state[]
+				ELSE ARRAY['RELEASED']::wallet_hold_state[] END)`,
+		"withdrawals whose ledger does not fit their state": `SELECT count(*) FROM withdrawal w JOIN wallet_hold h ON h.withdrawal_id = w.id
+			WHERE COALESCE((SELECT sum(amount_minor) FROM ledger_entry l WHERE l.source_id = w.id::text), 0) <> CASE
+				WHEN w.state = 'SUCCESS' THEN -w.hold_amount_minor
+				WHEN w.state = 'REVERSED' AND h.state = 'CONSUMED' THEN -w.fee_amount_minor
+				ELSE 0 END`,
 		"reserved vouchers that no reservation holds, or the reverse": `SELECT count(*) FROM voucher v
 			WHERE (availability = 'RESERVED') <> EXISTS (SELECT FROM inventory_reservation_item i
 				JOIN inventory_reservation r ON r.id = i.reservation_id WHERE i.voucher_id = v.id AND r.state = 'ACTIVE')`,
@@ -304,64 +330,6 @@ func (s *shop) checkBooks() {
 func (s *shop) alerts(kind string) int {
 	s.t.Helper()
 	return one[int](s, "SELECT count(*) FROM outbox_event WHERE event_type = $1 AND state = 'DISPATCHED'", kind)
-}
-
-type fakePaystack struct {
-	url      string
-	mutex    sync.Mutex
-	payments map[string]*fakePayment
-	refuse   int // answers this status to the next request to start a payment
-}
-
-type fakePayment struct {
-	status string
-	amount string
-	opened int
-}
-
-func newFakePaystack(t *testing.T) *fakePaystack {
-	fake := &fakePaystack{payments: map[string]*fakePayment{}}
-	server := httptest.NewServer(fake)
-	t.Cleanup(server.Close)
-	fake.url = server.URL
-	return fake
-}
-
-func (p *fakePaystack) set(reference, status string) {
-	p.mutex.Lock()
-	defer p.mutex.Unlock()
-	p.payments[reference].status = status
-}
-
-func (p *fakePaystack) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	p.mutex.Lock()
-	defer p.mutex.Unlock()
-	if r.Method == "POST" {
-		if p.refuse != 0 {
-			w.WriteHeader(p.refuse)
-			p.refuse = 0
-			return
-		}
-		var body struct{ Amount, Reference string }
-		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &body, json.MatchCaseInsensitiveNames(true))
-		payment := p.payments[body.Reference]
-		if payment == nil {
-			payment = &fakePayment{status: "ongoing", amount: body.Amount}
-			p.payments[body.Reference] = payment
-		}
-		payment.opened++
-		fmt.Fprintf(w, `{"status":true,"data":{"reference":%q,"access_code":"code"}}`, body.Reference)
-		return
-	}
-	reference := strings.TrimPrefix(r.URL.Path, "/transaction/verify/")
-	payment := p.payments[reference]
-	if payment == nil {
-		w.WriteHeader(http.StatusNotFound)
-		return
-	}
-	fmt.Fprintf(w, `{"status":true,"data":{"id":1,"reference":%q,"status":%q,"amount":%s,"currency":"GHS"}}`,
-		reference, payment.status, payment.amount)
 }
 
 type fakeHubtel struct {

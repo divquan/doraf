@@ -1,10 +1,8 @@
 # API in Go
 
 The replacement for `apps/api`, built in phases by
-[Plan 005](../../plans/005-rewrite-api-in-go.md). So far it has
-sign-in for staff and agents, storefront details, pricing, voucher stock,
-checkout, payments, and delivery. It has no withdrawals, refunds, voucher
-recovery, or reports yet. The NestJS API is still the working one.
+[Plan 005](../../plans/005-rewrite-api-in-go.md). It now does everything the
+NestJS API does, but the NestJS API stays the working one until Phase 7.
 
 ## Work on it
 
@@ -45,8 +43,10 @@ pnpm --filter admin --filter agent --parallel dev
 - `internal/platform`: what every domain shares
 - `internal/<domain>`: one package per module in
   [modules.md](../../docs/architecture/modules.md), each with its `queries.sql`
-- `cmd/dashchecker/*_test.go`: whole purchases, with crowds, repeated webhooks,
-  and crashes at every step
+- `cmd/dashchecker/*_test.go`: whole purchases, withdrawals, and refunds, with
+  crowds, repeated webhooks, and crashes at every step. `random_test.go` does
+  everything at once in random order; `TEST_SEED` repeats a run and
+  `TEST_ROUNDS` makes it longer.
 - `migrations`: SQL applied in name order. Add files; never edit an applied one,
   because `migrate` and `serve` refuse a changed file.
 
@@ -56,18 +56,21 @@ each other.
 
 ## Background work
 
-`serve` also sends messages, applies scheduled prices, and checks waiting
-payments. Work is saved in the `outbox_event` table together with the change that
+`serve` also sends messages, applies scheduled prices, pays withdrawals and
+refunds, and checks what is waiting at Paystack. Work is saved in the `outbox_event` table together with the change that
 needs it. It is tried up to ten times, then marked `FAILED` with an alert.
 
 To do one round by hand, for example after an outage, run `dashchecker job` with
 one of these names:
 
-| Job                      | What it does                                     | `serve` runs it |
-| ------------------------ | ------------------------------------------------ | --------------- |
-| `outbox-repair`          | Does all saved work that is due                  | all the time    |
-| `payment-initialization` | Opens payments whose first attempt was cut short | every 2 minutes |
-| `payment-reconciliation` | Asks Paystack about payments without an outcome  | every 5 minutes |
+| Job                         | What it does                                     | `serve` runs it |
+| --------------------------- | ------------------------------------------------ | --------------- |
+| `outbox-repair`             | Does all saved work that is due                  | all the time    |
+| `payment-initialization`    | Opens payments whose first attempt was cut short | every 2 minutes |
+| `payment-reconciliation`    | Asks Paystack about payments without an outcome  | every 5 minutes |
+| `withdrawal-reconciliation` | Asks Paystack about transfers to agents          | every 5 minutes |
+| `refund-reconciliation`     | Asks Paystack about refunds to buyers            | every 5 minutes |
+| `invariant-audit`           | Checks that the records add up                   | every day       |
 
 Alerts are log lines with the message `alert`. Set the two alert settings below
 to get them by email too. The template in Loops gets `problem` and `reference`.
