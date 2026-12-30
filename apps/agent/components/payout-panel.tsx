@@ -170,7 +170,7 @@ export function PayoutPanel({
           </div>
           <div className="flex items-center gap-2">
             <Button
-              onClick={handleCloseDestinationSetup}
+              onClick={() => setDestModalOpen(true)}
               size="sm"
               variant="outline"
               disabled={readOnly}
