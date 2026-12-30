@@ -48,7 +48,7 @@ function CodeSlot({ index }: { index: number }) {
     >
       {char}
       {hasFakeCaret ? (
-        <div className="h-6 w-px animate-caret-blink bg-foreground" />
+        <div className="h-6 w-px animate-caret bg-foreground" />
       ) : null}
     </div>
   )
