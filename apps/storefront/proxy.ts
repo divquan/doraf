@@ -56,15 +56,16 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) return NextResponse.next()
   if (/\.[a-zA-Z0-9]+$/.test(pathname)) return NextResponse.next()
 
-  // 3. Subdomain rewrite: foo.example.com/ -> /s/foo
+  // 3. A store's own address opens the store: foo.example.com/ -> /s/foo. Every
+  // other page, such as /recover and the terms, is the same there as on the
+  // main address, so a buyer never leaves the address they were given.
   const subdomain = getSubdomain(host, rootDomain)
-  if (!subdomain || RESERVED_SUBDOMAINS.has(subdomain)) {
+  if (!subdomain || RESERVED_SUBDOMAINS.has(subdomain) || pathname !== "/") {
     return NextResponse.next()
   }
 
   const rewriteUrl = request.nextUrl.clone()
-  rewriteUrl.pathname =
-    pathname === "/" ? `/s/${subdomain}` : `/s/${subdomain}${pathname}`
+  rewriteUrl.pathname = `/s/${subdomain}`
   return NextResponse.rewrite(rewriteUrl)
 }
 

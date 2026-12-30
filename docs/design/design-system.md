@@ -164,6 +164,8 @@ These were wrong before and are fixed:
 - Agents could read internal approval notes.
 - Two price changes within a minute clashed.
 - `/orders` in administration was not behind the sign-in check.
+- On the own address of a shop, "See your codes", the terms, and the privacy page
+  led to a 404. A mistyped shop link showed a bare "404" too.
 - The API allowed 20 session checks a minute for an address, so a busy operator,
   or two in one office, got an error page. It allows 240 now.
 
