@@ -45,8 +45,8 @@ flowchart LR
 
 So the work is mostly the server, the database, the domain, and the settings.
 Vercel's free plan does not allow commercial use. Set the region of its functions
-near the API too. Merging to `main` updates the production deployments, so have the API
-ready first, or turn that off.
+near the API too. Every push to `main` updates the production deployments. They cannot sign
+anyone in or sell anything until the API runs and its address is set.
 
 **The other option is one server for everything**, with 2 CPUs and 4 GB of
 memory. It has a single bill, but more work and more to look after:
