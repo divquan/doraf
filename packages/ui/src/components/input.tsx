@@ -5,7 +5,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 /** The look of every control a person types into or picks from. */
 const controlClass =
-  "h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base transition-colors outline-none placeholder:text-muted-foreground/70 hover:border-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive aria-invalid:ring-destructive sm:text-sm"
+  "h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base transition-colors outline-none placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive aria-invalid:ring-destructive sm:text-sm"
 
 function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
