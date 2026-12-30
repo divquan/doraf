@@ -1,81 +1,49 @@
-import { redirect } from "next/navigation"
-import { PageHeader } from "@/components/_workspace/page-header"
-import { type StorefrontData } from "@/components/store-editor"
-import { type AgentPricingRow } from "@/components/pricing-grid"
-import { type AgentOrderItem } from "@/components/_workspace/recent-orders-table"
-import { MyStoreTabPanel } from "@/components/_workspace/my-store-tab-panel"
-import { type PaginationMetadata } from "@/components/transaction-history-table"
-import { apiJson, apiRequest } from "@/lib/agent-api"
-import { getStorefrontConfig } from "@/lib/storefront-url"
+import type { Metadata } from "next"
+
+import { Card, Section } from "@workspace/ui/components/card"
+import { Page, PageHeader } from "@workspace/ui/components/page"
+
+import { PriceList } from "@/components/price-list"
+import { StoreForm } from "@/components/store-form"
+import { StoreLink } from "@/components/store-link"
 import { qrDataUrl } from "@/lib/qr"
+import { storeUrl } from "@/lib/storefront-url"
+import { type PricingRow, type StoreSettings } from "@/lib/types"
+import { currentAgent, read } from "@/lib/workspace"
 
-interface AgentSession {
-  agent: {
-    id: string
-    tenantId: string
-    name: string
-    phoneMask: string
-    status: "ACTIVE" | "SUSPENDED"
-  }
-}
+export const metadata: Metadata = { title: "Store" }
 
-interface SalesChannel extends StorefrontData {
-  type: "WEB"
-}
-
-interface PaginatedOrdersResponse {
-  items: AgentOrderItem[]
-  pagination: PaginationMetadata
-}
-
-export default async function MyStorePage(props: {
-  searchParams?: Promise<{ ordersPage?: string }>
-}) {
-  const searchParams = await props.searchParams
-  const ordersPage = searchParams?.ordersPage ?? "1"
-
-  const [sessionRes, channelRes, pricesRes, ordersRes] = await Promise.all([
-    apiRequest("/agent-auth/session", {}, true),
-    apiRequest("/agent-auth/sales-channel", {}, true),
-    apiRequest("/agent-auth/prices", {}, true),
-    apiRequest(`/agent-auth/orders?page=${ordersPage}`, {}, true),
+export default async function StorePage() {
+  const [agent, settings, rows] = await Promise.all([
+    currentAgent(),
+    read<StoreSettings>("/agent-auth/sales-channel"),
+    read<PricingRow[]>("/agent-auth/prices"),
   ])
-
-  if (sessionRes.status === 401) {
-    redirect("/login")
-  }
-
-  const { agent } = (await apiJson(sessionRes)) as AgentSession
-  const channel = (await apiJson(channelRes)) as SalesChannel
-  const prices = pricesRes.ok ? ((await apiJson(pricesRes)) as AgentPricingRow[]) : []
-
-  const ordersData = ordersRes.ok
-    ? ((await apiJson(ordersRes)) as PaginatedOrdersResponse)
-    : { items: [], pagination: { totalItems: 0, totalPages: 0, currentPage: 1, limit: 10, hasNextPage: false } }
-
-  // Re-derive the display URL from portal env (not the API's raw URL, which
-  // falls back to localhost when the API deployment lacks the storefront env).
-  const salesUrl = getStorefrontConfig(channel.subdomainUrl).formatSubdomainUrl(
-    channel.slug || channel.webSalesId
+  const readOnly = agent.status === "SUSPENDED"
+  const url = storeUrl(
+    settings.slug || settings.webSalesId,
+    settings.subdomainUrl
   )
-  const qr = await qrDataUrl(salesUrl)
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <PageHeader
-        title="My Store"
-        description="Customize your storefront and share your store link to sell checkers."
-      />
-
-      <MyStoreTabPanel
-        channel={channel}
-        prices={prices}
-        readOnly={agent.status === "SUSPENDED"}
-        qrDataUrl={qr}
-        orders={ordersData.items}
-        ordersPagination={ordersData.pagination}
-        initialTab={searchParams?.ordersPage ? "orders" : "store"}
-      />
-    </div>
+    <Page>
+      <PageHeader title="Store" />
+      <Section title="Link">
+        <Card>
+          <StoreLink qr={await qrDataUrl(url)} url={url} />
+        </Card>
+      </Section>
+      <Section title="Prices">
+        <PriceList readOnly={readOnly} rows={rows} />
+      </Section>
+      <Section title="Look">
+        <StoreForm
+          agentName={agent.name}
+          readOnly={readOnly}
+          rows={rows}
+          settings={settings}
+        />
+      </Section>
+    </Page>
   )
 }

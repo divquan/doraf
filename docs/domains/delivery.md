@@ -1,7 +1,7 @@
 # Voucher delivery
 
 Status: Partial implementation  
-Last updated: 2026-08-01
+Last updated: 2026-12-30
 
 ## Channels
 
@@ -72,6 +72,11 @@ per-attempt client reference before invoking the development adapter. A restart
 therefore reuses that reference rather than creating unrelated work. Ambiguous
 submission outcomes are placed in `UNKNOWN` and require provider reconciliation;
 they are never automatically resent.
+
+The Go service works the same way and raises an alert for every `UNKNOWN` or
+finally failed message. If the service itself stops between a provider's
+acceptance and saving it, the same message goes out again after the restart. That
+is chosen over the risk that a buyer never gets it.
 
 ## Failure
 

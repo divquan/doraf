@@ -58,7 +58,8 @@ allows future earnings to offset the debt.
 ## Withdrawal destination
 
 MVP withdrawals go only to the agent's registered Ghana Mobile Money number.
-The agent selects its current Mobile Money network. Dashchecker creates or reuses the
+The agent selects its current Mobile Money network and cannot enter a number.
+Dashchecker creates or reuses the
 corresponding Paystack `mobile_money` transfer recipient and stores the returned
 recipient code.
 
@@ -145,6 +146,13 @@ An Administrator can cancel an `AWAITING_MANUAL_PAYMENT` withdrawal, which
 releases the hold and marks it `CANCELLED`. Manual payout reversals are deferred;
 a confirmed manual payout is terminal (see ADR-0014).
 
+An Administrator can also start a manual payout without a request, for example
+when the agent cannot receive SMS codes or has no working Mobile Money account.
+It holds the amount plus fee at once, follows the same limits, and is then
+confirmed or cancelled as above. An agent can have one open manual payout at a
+time. See
+[ADR-0017](../decisions/ADR-0017-administrator-started-manual-payouts.md).
+
 ## Provider processing
 
 Once submitted to Paystack:
@@ -161,6 +169,17 @@ match the provider settlement record.
 
 Webhook and verification processing is idempotent. A provider event cannot
 post, release, or compensate the same withdrawal more than once.
+
+The Go service adds these rules:
+
+- An unclear answer is followed by the same transfer with the same reference,
+  after ten minutes. Paystack pays one reference at most once.
+- A transfer that succeeds after Paystack said it failed is booked and raises an
+  alert. The agent may have withdrawn that money again, so the balance can become
+  negative.
+- A transfer with another amount or currency books nothing and raises an alert.
+- The money goes to the account that was saved when the agent asked, even if they
+  changed it before approval.
 
 ## Reversal while withdrawal is pending
 

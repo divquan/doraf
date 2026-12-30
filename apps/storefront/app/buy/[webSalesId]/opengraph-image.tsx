@@ -37,8 +37,8 @@ export default async function OpengraphImage(
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        background: "#0b1220",
-        color: "#f8fafc",
+        background: "#252c33",
+        color: "#f7f9fa",
         padding: "64px 72px",
         fontFamily: "sans-serif",
       }}
@@ -52,7 +52,7 @@ export default async function OpengraphImage(
             width: 64,
             height: 64,
             borderRadius: 18,
-            border: "3px solid #f8fafc",
+            border: "3px solid #f7f9fa",
             fontSize: 40,
             fontWeight: 800,
           }}
@@ -60,11 +60,11 @@ export default async function OpengraphImage(
           A+
         </div>
         <div style={{ display: "flex", fontSize: 40, fontWeight: 700 }}>
-          dash<span style={{ color: "#D96B27" }}>checker</span>
+          dash<span style={{ color: "#d9763f" }}>checker</span>
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ fontSize: 30, color: "#94a3b8" }}>Buying from</div>
+        <div style={{ fontSize: 30, color: "#a9b3bc" }}>Buying from</div>
         <div
           style={{
             fontSize: 72,
@@ -83,14 +83,14 @@ export default async function OpengraphImage(
           alignItems: "flex-end",
         }}
       >
-        <div style={{ display: "flex", fontSize: 30, color: "#cbd5e1" }}>
+        <div style={{ display: "flex", fontSize: 30, color: "#c9d0d6" }}>
           WAEC &amp; BECE result checkers · Mobile Money · SMS delivery
         </div>
         <div
           style={{
             display: "flex",
             fontSize: 26,
-            color: "#D96B27",
+            color: "#d9763f",
             fontWeight: 700,
           }}
         >

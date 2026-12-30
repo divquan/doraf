@@ -3,6 +3,9 @@
 Status: Accepted
 Date: 2026-07-30
 
+Partly superseded by
+[ADR-0016](ADR-0016-run-the-api-as-one-small-go-service.md): Google Cloud hosting for the API.
+
 ## Context
 
 Dashchecker needs PostgreSQL transactions and constraints but must minimize fixed

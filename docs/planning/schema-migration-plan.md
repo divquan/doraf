@@ -3,6 +3,10 @@
 Status: Accepted implementation sequence  
 Last updated: 2026-07-30
 
+> The Prisma schema was replaced by the SQL files in `apps/api/migrations`
+> ([ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)).
+> The rules here still apply.
+
 Keep migrations small enough to review but grouped by dependency. Each migration
 includes database tests before dependent application features are added.
 

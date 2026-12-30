@@ -94,9 +94,10 @@ fingerprints, wrapped data keys, and key versions remain outside the inventory
 read model.
 
 Commit creates the batch, all encrypted vouchers, and one append-only import
-event per voucher in a single serializable transaction. Database uniqueness is
-the final defense if another import commits the same serial or PIN after
-preview.
+event per voucher in a single transaction. Database uniqueness is the final
+defense if another import commits the same serial or PIN after preview.
+
+One batch can hold up to 10,000 vouchers.
 
 ## Security requirements
 

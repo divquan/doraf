@@ -213,7 +213,8 @@ items below are retained as post-MVP discovery history.
 ## Resolved in Topic 6 — Wallet withdrawals
 
 - MVP payouts use Paystack Ghana Mobile Money Transfers.
-- Payouts go only to the agent's registered phone number.
+- Payouts go only to the agent's registered phone number. An Administrator can
+  pay another way with a manual payout (ADR-0017, 2026-12-30).
 - Bank and third-party-destination withdrawals are outside the MVP.
 - Each request requires a fresh Dashchecker SMS OTP.
 - Net payout is GHS 10 to GHS 50,000, subject to a lower Dashchecker limit.
@@ -506,3 +507,21 @@ operators.
 - The expected closed-pilot infrastructure cost is $0–$2 monthly.
 - The expected small live infrastructure cost is $25–$30 monthly before
   transaction, messaging, USSD, domain, and inventory costs.
+
+## Resolved in Topic 19 — One small API service
+
+[ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+was accepted on 2026-12-29: Go, one small always-on server, one process for all
+API work, and a one-step cutover. These questions remain, with the default used
+if there is no answer:
+
+1. Where does PostgreSQL live? Default: Supabase, with the server in a nearby
+   region. Needed before Plan 005 Phase 2.
+2. Who handles HTTPS? Default: the Go binary. Needed before Phase 2.
+3. Where do the web applications run? Default: unchanged, which is Cloud Run.
+   Shops are subdomains, and that needs a load balancer on Cloud Run, so
+   [Hosting Dashchecker](../hosting.md) proposes a Next.js host instead. Needed
+   before the sandbox run.
+4. Who receives failure alerts, and how? Default: email to one owner, which is
+   built but needs an address and a template. Until then, only the logs. Needed
+   before Phase 7.

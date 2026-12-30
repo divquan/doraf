@@ -1,12 +1,18 @@
 # Lean Google Cloud and Supabase infrastructure
 
 Status: Accepted direction
-Last updated: 2026-07-30
+Last updated: 2026-12-29
 
 This baseline supersedes the AWS-first MVP baseline in
 [ADR-0009](../decisions/ADR-0009-use-aws-cape-town-for-mvp-infrastructure.md).
 It prioritizes scale-to-zero services and a very low pilot cost while preserving
 PostgreSQL and the confirmed transaction model.
+
+> **Changed by [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md):**
+> the API, its background work, and its scheduled work are one container on a
+> small always-on server, and its secrets are files on that server. The API,
+> asynchronous execution, scheduling, secrets, and logging rows below no longer
+> apply to it. Supabase, the web applications, and Cloud Storage do.
 
 ## Service allocation
 

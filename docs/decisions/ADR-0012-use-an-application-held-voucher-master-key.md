@@ -3,6 +3,9 @@
 Status: Accepted
 Date: 2026-07-31
 
+Partly superseded by
+[ADR-0016](ADR-0016-run-the-api-as-one-small-go-service.md): Secret Manager as the source of the API keys.
+
 ## Context
 
 Dashchecker needs application-layer encryption for high-value voucher serials and

@@ -4,7 +4,9 @@ const sessionCookieName = "dashchecker_internal_session"
 const workspacePaths = [
   "/dashboard",
   "/inventory",
+  "/orders",
   "/withdrawals",
+  "/refunds",
   "/agents",
   "/operators",
   "/settings",
@@ -24,7 +26,9 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/inventory/:path*",
+    "/orders/:path*",
     "/withdrawals/:path*",
+    "/refunds/:path*",
     "/agents/:path*",
     "/operators/:path*",
     "/settings/:path*",

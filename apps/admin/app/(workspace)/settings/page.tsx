@@ -1,77 +1,38 @@
-import { redirect } from "next/navigation"
-import { OperatorIdentityCard } from "@/components/_workspace/operator-identity-card"
-import { PageHeader } from "@/components/_workspace/page-header"
-import { ThemeSelector } from "@/components/_workspace/theme-selector"
-import { apiJson, apiRequest } from "@/lib/internal-api"
-import type { AdminRole } from "@/components/_workspace/workspace-sidebar"
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
+import type { Metadata } from "next"
 
-interface SettingsSession {
-  operator: {
-    id: string
-    displayName: string
-    role: AdminRole
-  }
-}
+import { Card, Section } from "@workspace/ui/components/card"
+import { Detail, DetailList } from "@workspace/ui/components/list"
+import { Page, PageHeader } from "@workspace/ui/components/page"
+import { ThemeSelector } from "@workspace/ui/components/theme"
+
+import { SignOutButton } from "@/components/sign-out-button"
+import { roleName } from "@/lib/labels"
+import { currentOperator } from "@/lib/workspace"
+
+export const metadata: Metadata = { title: "Settings" }
 
 export default async function SettingsPage() {
-  const sessionRes = await apiRequest("/internal-auth/session", {}, true)
-
-  if (sessionRes.status === 401) {
-    redirect("/login")
-  }
-
-  const { operator } = (await apiJson(sessionRes)) as SettingsSession
+  const operator = await currentOperator()
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8">
-      <PageHeader
-        title="Settings"
-        description="Operator identity and reserved administrative sections."
-      />
-      <section>
-        <OperatorIdentityCard
-          displayName={operator.displayName}
-          role={operator.role}
-        />
-      </section>
-      <section>
+    <Page className="max-w-2xl">
+      <PageHeader title="Settings" />
+      <Section title="Account">
         <Card>
-          <CardHeader>
-            <CardTitle>Appearance</CardTitle>
-            <CardDescription className="leading-6">
-              Choose how the administration workspace looks. System follows your
-              device setting.
-            </CardDescription>
-          </CardHeader>
-          <div className="px-6 pb-6">
-            <ThemeSelector />
+          <DetailList>
+            <Detail label="Name">{operator.displayName}</Detail>
+            <Detail label="Role">{roleName[operator.role]}</Detail>
+          </DetailList>
+          <div>
+            <SignOutButton />
           </div>
         </Card>
-      </section>
-      <section className="flex flex-col gap-4">
+      </Section>
+      <Section title="Appearance">
         <Card>
-          <CardHeader>
-            <CardTitle>Exports</CardTitle>
-            <CardDescription className="leading-6">
-              Not yet available — deferred.
-            </CardDescription>
-          </CardHeader>
+          <ThemeSelector />
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Audit explorer</CardTitle>
-            <CardDescription className="leading-6">
-              Authorized administrators only — coming.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </section>
-    </div>
+      </Section>
+    </Page>
   )
 }

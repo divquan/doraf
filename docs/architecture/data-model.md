@@ -3,7 +3,7 @@
 Status: Accepted direction  
 Last updated: 2026-07-30
 
-This is the logical model. Physical Prisma names, indexes, and PostgreSQL types
+This is the logical model. Physical names, indexes, and PostgreSQL types
 will be finalized during schema implementation without changing the confirmed
 ownership and invariants.
 

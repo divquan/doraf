@@ -1,3 +1,4 @@
+# The database for local development. apps/api/scripts/dev.sh starts it.
 name: dashchecker
 
 services:

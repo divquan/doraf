@@ -5,10 +5,9 @@ Last updated: 2026-07-30
 
 ## Implementation rule
 
-Use Prisma schema declarations where they express the invariant completely.
-Use reviewed migration SQL for PostgreSQL check constraints, partial unique
-indexes, deferrable behavior, exclusion constraints, triggers, or specialized
-locking/index behavior.
+Write them in the SQL migrations in `apps/api/migrations`: check constraints,
+partial unique indexes, deferrable behavior, exclusion constraints, triggers, and
+specialized locking or index behavior.
 
 Do not replace a database invariant with UI validation alone.
 
@@ -216,11 +215,19 @@ Lock or conditionally update the order, accepted attempt, reservation, and
 wallet coordination records in deterministic order. Database uniqueness remains
 the final defense against duplicate effects.
 
-### Serializable retries
+### Isolation and retries
 
-Use Prisma's `Serializable` isolation selectively for high-contention financial
-and inventory transactions. Retry serialization failure or deadlock errors with
-a small bounded policy and fresh state reads.
+Retry serialization failures and deadlocks with a small bounded policy and fresh
+state reads.
 
 Do not retry arbitrary external provider calls as part of the database
 transaction retry.
+
+Checkout, payment acceptance, and withdrawals run at read-committed isolation
+with the explicit locks above
+([ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)).
+Each transaction takes its locks in one fixed order: idempotency
+record, product, payment attempt (or refund, or withdrawal), order, reservation,
+vouchers, wallet. Checkout skips vouchers
+that another transaction holds. If too few remain but enough are still for sale,
+it tries again, up to eight times with random pauses.

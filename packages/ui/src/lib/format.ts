@@ -1,49 +1,73 @@
-export function formatAccraDate(isoString: string): string {
-  try {
-    const date = new Date(isoString)
-    return date.toLocaleString("en-GB", {
-      timeZone: "Africa/Accra",
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-  } catch {
-    return isoString
-  }
+// Every amount and every date in the three web apps goes through this file.
+
+/**
+ * Pesewas to cedis: 181140 or "181140" becomes "GH₵1,811.40". Text is accepted
+ * because the API sends wallet amounts as strings; both are exact.
+ */
+export function money(
+  minor: number | string | bigint,
+  options: { sign?: boolean } = {}
+): string {
+  const text = String(minor).trim()
+  if (!/^-?\d+$/.test(text)) throw new Error("Invalid pesewa amount")
+  const value = BigInt(text)
+  const absolute = value < 0n ? -value : value
+  const cedis = (absolute / 100n).toLocaleString("en-US")
+  const pesewas = (absolute % 100n).toString().padStart(2, "0")
+  const sign = value < 0n ? "−" : options.sign && value > 0n ? "+" : ""
+  return `${sign}GH₵${cedis}.${pesewas}`
 }
 
-export function formatDate(isoString: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-GH", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Africa/Accra",
-    }).format(new Date(isoString))
-  } catch {
-    return isoString
-  }
+function format(iso: string, options: Intl.DateTimeFormatOptions) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Accra",
+    ...options,
+  }).format(date)
 }
 
-export function money(minor: number, currency: string = "GHS"): string {
-  return new Intl.NumberFormat("en-GH", {
-    style: "currency",
-    currency,
-  }).format(minor / 100)
+/** "29 Dec 2026, 14:05", in Accra. */
+export function dateTime(iso: string): string {
+  return format(iso, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
 }
 
-export function pesewasToGhs(pesewasStr: string): string {
-  const str = pesewasStr.trim()
-  if (!/^-?\d+$/.test(str)) {
-    throw new Error("Invalid pesewa amount")
-  }
+/** "29 Dec 2026", in Accra. */
+export function dateOnly(iso: string): string {
+  return format(iso, { day: "numeric", month: "short", year: "numeric" })
+}
 
-  const isNegative = str.startsWith("-")
-  const absStr = isNegative ? str.slice(1) : str
-  const val = BigInt(absStr)
-  const main = val / 100n
-  const frac = (val % 100n).toString().padStart(2, "0")
-  return `${isNegative ? "−" : ""}GHS ${main.toLocaleString("en-US")}.${frac}`
+const networks: Record<string, string> = {
+  MTN: "MTN",
+  TELECEL: "Telecel",
+  AIRTELTIGO: "AirtelTigo",
+}
+
+/** The name people use for a network. A manual payout may have none. */
+export function networkName(code: string): string {
+  return networks[code] ?? "Outside Mobile Money"
+}
+
+/** "1 checker", "3 checkers". */
+export function count(value: number, one: string, many = `${one}s`): string {
+  return `${value.toLocaleString("en-US")} ${value === 1 ? one : many}`
+}
+
+/** "18", "18.5" and "1,800.00" in pesewas, or null for anything else. */
+export function parseCedis(text: string): number | null {
+  const match = /^(\d{1,7})(?:\.(\d{0,2}))?$/.exec(text.replace(/[,\s]/g, ""))
+  if (!match) return null
+  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"))
+}
+
+/** The value of a price field for an amount in pesewas. */
+export function cedisText(minor: number | null): string {
+  return minor === null ? "" : (minor / 100).toFixed(2)
 }

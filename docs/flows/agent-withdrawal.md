@@ -1,7 +1,7 @@
 # Agent withdrawal flow
 
 Status: Confirmed product flow  
-Last updated: 2026-07-30
+Last updated: 2026-12-30
 
 ## Preconditions
 
@@ -62,6 +62,18 @@ a recorded reason, which releases the hold and marks the withdrawal `CANCELLED`.
 
 Manual payout reversals are not yet supported; a confirmed manual payout is
 terminal. See ADR-0014.
+
+## Payout started by an Administrator
+
+An Administrator can pay an agent who cannot use this flow. See
+[ADR-0017](../decisions/ADR-0017-administrator-started-manual-payouts.md).
+
+1. The Administrator opens the agent's page and starts a manual payout with the
+   amount, how the agent is paid, and a reason. No request, SMS code, or Paystack
+   is involved.
+2. Dashchecker checks the agent's status and balance, holds the amount plus fee,
+   and creates the withdrawal in `AWAITING_MANUAL_PAYMENT`.
+3. The Administrator pays the agent, and then confirms or cancels as above.
 
 ## Provider processing
 

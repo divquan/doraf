@@ -1,16 +1,31 @@
 import "server-only"
 
-import { cookies } from "next/headers"
+import { cookies, headers as requestHeaders } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { agentSessionCookie, registrationCookie } from "@/lib/agent-session"
 
 export { agentSessionCookie, registrationCookie } from "@/lib/agent-session"
 
 function apiBaseUrl() {
-  return (process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1").replace(
-    /\/$/,
-    ""
-  )
+  return (
+    process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1"
+  ).replace(/\/$/, "")
+}
+
+/**
+ * Tells the API who is using this app, so that its rate limits count each
+ * person and not the whole app. The last address is the one our own proxy or
+ * host added; anything before it can be made up by the browser.
+ */
+async function callerHeaders(): Promise<Record<string, string>> {
+  const secret = process.env.DASHCHECKER_WEB_APP_SECRET
+  const forwarded = (await requestHeaders()).get("x-forwarded-for")
+  const address = forwarded?.split(",").at(-1)?.trim()
+  if (!secret || !address) return {}
+  return {
+    "x-dashchecker-caller-address": address,
+    "x-dashchecker-web-app-secret": secret,
+  }
 }
 
 export async function apiRequest(
@@ -21,6 +36,9 @@ export async function apiRequest(
   const headers = new Headers(init.headers)
   headers.set("content-type", "application/json")
   headers.set("cache-control", "no-store")
+  for (const [name, value] of Object.entries(await callerHeaders())) {
+    headers.set(name, value)
+  }
   if (withSession) {
     const token = (await cookies()).get(agentSessionCookie)?.value
     if (!token) {
@@ -113,7 +131,11 @@ export function clearCookie(response: NextResponse, name: string) {
 export function requireSameOrigin(request: NextRequest) {
   // 1. Check browser's built-in Sec-Fetch-Site header
   const secFetchSite = request.headers.get("sec-fetch-site")
-  if (secFetchSite === "same-origin" || secFetchSite === "same-site" || secFetchSite === "none") {
+  if (
+    secFetchSite === "same-origin" ||
+    secFetchSite === "same-site" ||
+    secFetchSite === "none"
+  ) {
     return
   }
 
@@ -151,12 +173,18 @@ export function requireSameOrigin(request: NextRequest) {
     const storefrontUrl = process.env.DASHCHECKER_STOREFRONT_URL
     if (storefrontUrl) {
       const parsedStorefront = new URL(
-        storefrontUrl.startsWith("http") ? storefrontUrl : `https://${storefrontUrl}`
+        storefrontUrl.startsWith("http")
+          ? storefrontUrl
+          : `https://${storefrontUrl}`
       )
-      const rootDomain = parsedStorefront.hostname.replace(/^www\./, "").toLowerCase()
+      const rootDomain = parsedStorefront.hostname
+        .replace(/^www\./, "")
+        .toLowerCase()
       if (
-        (originHostWithoutPort === rootDomain || originHostWithoutPort.endsWith(`.${rootDomain}`)) &&
-        (requestHostWithoutPort === rootDomain || requestHostWithoutPort.endsWith(`.${rootDomain}`))
+        (originHostWithoutPort === rootDomain ||
+          originHostWithoutPort.endsWith(`.${rootDomain}`)) &&
+        (requestHostWithoutPort === rootDomain ||
+          requestHostWithoutPort.endsWith(`.${rootDomain}`))
       ) {
         return
       }

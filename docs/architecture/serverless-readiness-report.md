@@ -6,6 +6,10 @@
 **Verdict:** **Do not deploy the current API as scale-to-zero serverless.** The HTTP request path can be adapted to serverless, but the current process contains background workers and has unresolved financial recovery, production integration, authorization, and rate-limit problems.  
 **Confidence:** High for the blockers listed below.
 
+> **Later direction:** [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+> chose one always-on Go service instead, and the code this report examines has
+> been removed. It is kept as history only.
+
 ## 1. Executive summary
 
 The application is a NestJS API backed by Prisma/PostgreSQL. Its durable-data design is a useful foundation: business mutations use database transactions, the schema contains important uniqueness and foreign-key constraints, payment webhooks use the raw request body for signature verification, and outbox rows use database claims with `FOR UPDATE SKIP LOCKED`.

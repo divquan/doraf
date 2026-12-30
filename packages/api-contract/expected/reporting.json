@@ -1,0 +1,475 @@
+{
+  "empty overview": {
+    "route": "GET /v1/admin/reporting/overview",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "invariants": {
+        "status": "HEALTHY",
+        "auditedAt": "<time>",
+        "checks": [
+          {
+            "code": "WALLET_LEDGER_INTEGRITY",
+            "name": "Wallet Ledger & Hold Balance Consistency",
+            "status": "PASS",
+            "details": "All 0 wallets have valid withdrawable balances",
+            "anomalyCount": 0
+          },
+          {
+            "code": "INVENTORY_STOCK_CONSISTENCY",
+            "name": "Inventory Stock & Availability Grouping",
+            "status": "PASS",
+            "details": "All 3 product catalogs match total imported voucher counts",
+            "anomalyCount": 0
+          },
+          {
+            "code": "ORDER_FULFILLMENT_ALLOCATIONS",
+            "name": "Paid Order Voucher Allocations",
+            "status": "PASS",
+            "details": "All paid orders have complete voucher allocations",
+            "anomalyCount": 0
+          },
+          {
+            "code": "OUTBOX_QUEUE_STUCK_WORK",
+            "name": "Outbox Event Processing Latency",
+            "status": "PASS",
+            "details": "Outbox processing queue is clear",
+            "anomalyCount": 0,
+            "stuckEvents": []
+          }
+        ]
+      },
+      "financial": {
+        "totalGrossSalesMinor": "0",
+        "totalAgentCommissionsMinor": "0",
+        "totalPlatformNetMinor": "0",
+        "totalActiveWalletBalancesMinor": "0",
+        "totalActiveHoldsMinor": "0",
+        "pendingWithdrawalCount": 0,
+        "pendingWithdrawalAmountMinor": "0"
+      },
+      "fulfillment": {
+        "totalOrders": 0,
+        "paidOrders": 0,
+        "pendingOrders": 0,
+        "deliveriesCount": {
+          "pending": 0,
+          "submitted": 0,
+          "delivered": 0,
+          "failed": 0
+        },
+        "productSales": [
+          {
+            "productCode": "BECE",
+            "productName": "BECE Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          },
+          {
+            "productCode": "WASSCE",
+            "productName": "WASSCE Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          },
+          {
+            "productCode": "NOVDEC_PRIVATE",
+            "productName": "NOV/DEC Private Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          }
+        ]
+      },
+      "operations": {
+        "activeAgentCount": 0,
+        "suspendedAgentCount": 0,
+        "pendingOutboxCount": 0
+      }
+    }
+  },
+  "empty invariants": {
+    "route": "GET /v1/admin/reporting/invariants",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "HEALTHY",
+      "auditedAt": "<time>",
+      "checks": [
+        {
+          "code": "WALLET_LEDGER_INTEGRITY",
+          "name": "Wallet Ledger & Hold Balance Consistency",
+          "status": "PASS",
+          "details": "All 0 wallets have valid withdrawable balances",
+          "anomalyCount": 0
+        },
+        {
+          "code": "INVENTORY_STOCK_CONSISTENCY",
+          "name": "Inventory Stock & Availability Grouping",
+          "status": "PASS",
+          "details": "All 3 product catalogs match total imported voucher counts",
+          "anomalyCount": 0
+        },
+        {
+          "code": "ORDER_FULFILLMENT_ALLOCATIONS",
+          "name": "Paid Order Voucher Allocations",
+          "status": "PASS",
+          "details": "All paid orders have complete voucher allocations",
+          "anomalyCount": 0
+        },
+        {
+          "code": "OUTBOX_QUEUE_STUCK_WORK",
+          "name": "Outbox Event Processing Latency",
+          "status": "PASS",
+          "details": "Outbox processing queue is clear",
+          "anomalyCount": 0,
+          "stuckEvents": []
+        }
+      ]
+    }
+  },
+  "overview without a session": {
+    "route": "GET /v1/admin/reporting/overview",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "overview as support": {
+    "route": "GET /v1/admin/reporting/overview",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "invariants": {
+        "status": "HEALTHY",
+        "auditedAt": "<time>",
+        "checks": [
+          {
+            "code": "WALLET_LEDGER_INTEGRITY",
+            "name": "Wallet Ledger & Hold Balance Consistency",
+            "status": "PASS",
+            "details": "All 0 wallets have valid withdrawable balances",
+            "anomalyCount": 0
+          },
+          {
+            "code": "INVENTORY_STOCK_CONSISTENCY",
+            "name": "Inventory Stock & Availability Grouping",
+            "status": "PASS",
+            "details": "All 3 product catalogs match total imported voucher counts",
+            "anomalyCount": 0
+          },
+          {
+            "code": "ORDER_FULFILLMENT_ALLOCATIONS",
+            "name": "Paid Order Voucher Allocations",
+            "status": "PASS",
+            "details": "All paid orders have complete voucher allocations",
+            "anomalyCount": 0
+          },
+          {
+            "code": "OUTBOX_QUEUE_STUCK_WORK",
+            "name": "Outbox Event Processing Latency",
+            "status": "PASS",
+            "details": "Outbox processing queue is clear",
+            "anomalyCount": 0,
+            "stuckEvents": []
+          }
+        ]
+      },
+      "financial": {
+        "totalGrossSalesMinor": "0",
+        "totalAgentCommissionsMinor": "0",
+        "totalPlatformNetMinor": "0",
+        "totalActiveWalletBalancesMinor": "0",
+        "totalActiveHoldsMinor": "0",
+        "pendingWithdrawalCount": 0,
+        "pendingWithdrawalAmountMinor": "0"
+      },
+      "fulfillment": {
+        "totalOrders": 0,
+        "paidOrders": 0,
+        "pendingOrders": 0,
+        "deliveriesCount": {
+          "pending": 0,
+          "submitted": 0,
+          "delivered": 0,
+          "failed": 0
+        },
+        "productSales": [
+          {
+            "productCode": "BECE",
+            "productName": "BECE Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          },
+          {
+            "productCode": "WASSCE",
+            "productName": "WASSCE Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          },
+          {
+            "productCode": "NOVDEC_PRIVATE",
+            "productName": "NOV/DEC Private Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          }
+        ]
+      },
+      "operations": {
+        "activeAgentCount": 0,
+        "suspendedAgentCount": 0,
+        "pendingOutboxCount": 0
+      }
+    }
+  },
+  "invariants without a session": {
+    "route": "GET /v1/admin/reporting/invariants",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "invariants as support": {
+    "route": "GET /v1/admin/reporting/invariants",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "HEALTHY",
+      "auditedAt": "<time>",
+      "checks": [
+        {
+          "code": "WALLET_LEDGER_INTEGRITY",
+          "name": "Wallet Ledger & Hold Balance Consistency",
+          "status": "PASS",
+          "details": "All 0 wallets have valid withdrawable balances",
+          "anomalyCount": 0
+        },
+        {
+          "code": "INVENTORY_STOCK_CONSISTENCY",
+          "name": "Inventory Stock & Availability Grouping",
+          "status": "PASS",
+          "details": "All 3 product catalogs match total imported voucher counts",
+          "anomalyCount": 0
+        },
+        {
+          "code": "ORDER_FULFILLMENT_ALLOCATIONS",
+          "name": "Paid Order Voucher Allocations",
+          "status": "PASS",
+          "details": "All paid orders have complete voucher allocations",
+          "anomalyCount": 0
+        },
+        {
+          "code": "OUTBOX_QUEUE_STUCK_WORK",
+          "name": "Outbox Event Processing Latency",
+          "status": "PASS",
+          "details": "Outbox processing queue is clear",
+          "anomalyCount": 0,
+          "stuckEvents": []
+        }
+      ]
+    }
+  },
+  "overview": {
+    "route": "GET /v1/admin/reporting/overview",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "invariants": {
+        "status": "HEALTHY",
+        "auditedAt": "<time>",
+        "checks": [
+          {
+            "code": "WALLET_LEDGER_INTEGRITY",
+            "name": "Wallet Ledger & Hold Balance Consistency",
+            "status": "PASS",
+            "details": "All 1 wallets have valid withdrawable balances",
+            "anomalyCount": 0
+          },
+          {
+            "code": "INVENTORY_STOCK_CONSISTENCY",
+            "name": "Inventory Stock & Availability Grouping",
+            "status": "PASS",
+            "details": "All 3 product catalogs match total imported voucher counts",
+            "anomalyCount": 0
+          },
+          {
+            "code": "ORDER_FULFILLMENT_ALLOCATIONS",
+            "name": "Paid Order Voucher Allocations",
+            "status": "PASS",
+            "details": "All paid orders have complete voucher allocations",
+            "anomalyCount": 0
+          },
+          {
+            "code": "OUTBOX_QUEUE_STUCK_WORK",
+            "name": "Outbox Event Processing Latency",
+            "status": "PASS",
+            "details": "Outbox processing queue is clear",
+            "anomalyCount": 0,
+            "stuckEvents": []
+          }
+        ]
+      },
+      "financial": {
+        "totalGrossSalesMinor": "6000",
+        "totalAgentCommissionsMinor": "2000",
+        "totalPlatformNetMinor": "4000",
+        "totalActiveWalletBalancesMinor": "2000",
+        "totalActiveHoldsMinor": "0",
+        "pendingWithdrawalCount": 0,
+        "pendingWithdrawalAmountMinor": "0"
+      },
+      "fulfillment": {
+        "totalOrders": 3,
+        "paidOrders": 2,
+        "pendingOrders": 1,
+        "deliveriesCount": {
+          "pending": 0,
+          "submitted": 4,
+          "delivered": 0,
+          "failed": 0
+        },
+        "productSales": [
+          {
+            "productCode": "BECE",
+            "productName": "BECE Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          },
+          {
+            "productCode": "WASSCE",
+            "productName": "WASSCE Checker",
+            "soldCount": 4,
+            "availableStock": 4
+          },
+          {
+            "productCode": "NOVDEC_PRIVATE",
+            "productName": "NOV/DEC Private Checker",
+            "soldCount": 0,
+            "availableStock": 0
+          }
+        ]
+      },
+      "operations": {
+        "activeAgentCount": 1,
+        "suspendedAgentCount": 0,
+        "pendingOutboxCount": 0
+      }
+    }
+  },
+  "invariants when broken": {
+    "route": "GET /v1/admin/reporting/invariants",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "DISCREPANCY_DETECTED",
+      "auditedAt": "<time>",
+      "checks": [
+        {
+          "code": "WALLET_LEDGER_INTEGRITY",
+          "name": "Wallet Ledger & Hold Balance Consistency",
+          "status": "FAIL",
+          "details": "1 wallet(s) exhibit overspent or negative available balances",
+          "anomalyCount": 1
+        },
+        {
+          "code": "INVENTORY_STOCK_CONSISTENCY",
+          "name": "Inventory Stock & Availability Grouping",
+          "status": "PASS",
+          "details": "All 3 product catalogs match total imported voucher counts",
+          "anomalyCount": 0
+        },
+        {
+          "code": "ORDER_FULFILLMENT_ALLOCATIONS",
+          "name": "Paid Order Voucher Allocations",
+          "status": "PASS",
+          "details": "All paid orders have complete voucher allocations",
+          "anomalyCount": 0
+        },
+        {
+          "code": "OUTBOX_QUEUE_STUCK_WORK",
+          "name": "Outbox Event Processing Latency",
+          "status": "FAIL",
+          "details": "1 outbox event(s) have been stuck pending > 10 minutes",
+          "anomalyCount": 1,
+          "stuckEvents": [
+            {
+              "id": "<uuid:1>",
+              "eventType": "AGENT_RETAIL_PRICE_SET",
+              "aggregateType": "AGENT_PRODUCT_PRICE",
+              "aggregateId": "<uuid:2>",
+              "state": "CLAIMED",
+              "availableAt": "<time>",
+              "claimedAt": "<time>",
+              "leaseUntil": "<time>",
+              "lastError": null,
+              "createdAt": "<time>"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "requeue without a session": {
+    "route": "POST /v1/admin/reporting/requeue-outbox",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "requeue": {
+    "route": "POST /v1/admin/reporting/requeue-outbox",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "requeuedCount": 1
+    }
+  },
+  "requeue with nothing stuck, as support": {
+    "route": "POST /v1/admin/reporting/requeue-outbox",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "requeuedCount": 0
+    }
+  }
+}

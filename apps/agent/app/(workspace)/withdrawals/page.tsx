@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 
-export default function WithdrawalsPage() {
+/** An address from before the workspace was reordered. */
+export default function MovedPage() {
   redirect("/earnings")
 }

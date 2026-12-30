@@ -1,0 +1,1297 @@
+{
+  "registration with a bad phone": {
+    "route": "POST /v1/agent-auth/registration/otp",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "phone must be longer than or equal to 10 characters"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "registration code": {
+    "route": "POST /v1/agent-auth/registration/otp",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "challengeId": "<uuid:1>",
+      "expiresAt": "<time>",
+      "phoneMask": "+233 •• ••• 2223"
+    }
+  },
+  "SMS request": {
+    "From": "Dashchecker",
+    "To": "233241112223",
+    "Content": "Your Dashchecker verification code is <code>. It expires in 5 minutes. Do not share this code.",
+    "Type": 0,
+    "RegisteredDelivery": true
+  },
+  "registration with a wrong code": {
+    "route": "POST /v1/agent-auth/registration/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "registration with a malformed code": {
+    "route": "POST /v1/agent-auth/registration/verify",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "code must match /^\\d{6}$/ regular expression"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "registration verified": {
+    "route": "POST /v1/agent-auth/registration/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "registrationToken": "<token:1>",
+      "expiresAt": "<time>"
+    }
+  },
+  "registration code used twice": {
+    "route": "POST /v1/agent-auth/registration/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "completion with a wrong token": {
+    "route": "POST /v1/agent-auth/registration/complete",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Registration session is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "completion without a name": {
+    "route": "POST /v1/agent-auth/registration/complete",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "name must be shorter than or equal to 120 characters",
+        "name must be longer than or equal to 2 characters",
+        "name must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "completion": {
+    "route": "POST /v1/agent-auth/registration/complete",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "token": "<token:1>",
+      "expiresAt": "<time>",
+      "agent": {
+        "id": "<uuid:1>",
+        "tenantId": "<uuid:2>",
+        "name": "Ama Mensah",
+        "phoneMask": "+233 •• ••• 2223",
+        "status": "ACTIVE"
+      }
+    }
+  },
+  "registration for a registered phone": {
+    "route": "POST /v1/agent-auth/registration/otp",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "An agent account already exists for this phone number",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "login code": {
+    "route": "POST /v1/agent-auth/login/otp",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "challengeId": "<uuid:1>",
+      "expiresAt": "<time>",
+      "phoneMask": "+233 •• ••• 2223"
+    }
+  },
+  "login with a wrong code": {
+    "route": "POST /v1/agent-auth/login/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "login": {
+    "route": "POST /v1/agent-auth/login/verify",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "token": "<token:1>",
+      "expiresAt": "<time>",
+      "agent": {
+        "id": "<uuid:1>",
+        "tenantId": "<uuid:2>",
+        "name": "Ama Mensah",
+        "phoneMask": "+233 •• ••• 2223",
+        "status": "ACTIVE"
+      }
+    }
+  },
+  "login code for an unknown phone": {
+    "route": "POST /v1/agent-auth/login/otp",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "challengeId": "<uuid:1>",
+      "expiresAt": "<time>",
+      "phoneMask": "+233 •• ••• 9999"
+    }
+  },
+  "login with a malformed phone": {
+    "route": "POST /v1/agent-auth/login/otp",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "phone must be longer than or equal to 10 characters"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "login with an expired code": {
+    "route": "POST /v1/agent-auth/login/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "session": {
+    "route": "GET /v1/agent-auth/session",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "agent": {
+        "id": "<uuid:1>",
+        "tenantId": "<uuid:2>",
+        "name": "Ama Mensah",
+        "phoneMask": "+233 •• ••• 2223",
+        "status": "ACTIVE"
+      }
+    }
+  },
+  "session without a token": {
+    "route": "GET /v1/agent-auth/session",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "onboarding": {
+    "route": "GET /v1/agent-auth/onboarding",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "NOT_STARTED",
+      "currentStep": 0,
+      "completedCount": 0,
+      "totalSteps": 4,
+      "startedAt": null,
+      "completedAt": null,
+      "lastDismissedAt": null,
+      "steps": [
+        {
+          "id": "store",
+          "title": "Name your store and link",
+          "description": "Give buyers a clear store name and an easy-to-share web link.",
+          "complete": false
+        },
+        {
+          "id": "prices",
+          "title": "Set your prices",
+          "description": "Choose what buyers pay and see your profit per checker.",
+          "complete": false
+        },
+        {
+          "id": "products",
+          "title": "Review availability",
+          "description": "Check which products are ready to sell today.",
+          "complete": false
+        },
+        {
+          "id": "share",
+          "title": "Share your store link",
+          "description": "Copy your finished link and start reaching buyers.",
+          "complete": false
+        }
+      ],
+      "prices": [],
+      "storefront": {
+        "url": "https://<sales-id:1>.contract.test",
+        "storeName": null,
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      }
+    }
+  },
+  "onboarding without a token": {
+    "route": "GET /v1/agent-auth/onboarding",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "onboarding START": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "IN_PROGRESS",
+      "currentStep": 1,
+      "completedCount": 0,
+      "totalSteps": 4,
+      "startedAt": "<time>",
+      "completedAt": null,
+      "lastDismissedAt": null,
+      "steps": [
+        {
+          "id": "store",
+          "title": "Name your store and link",
+          "description": "Give buyers a clear store name and an easy-to-share web link.",
+          "complete": false
+        },
+        {
+          "id": "prices",
+          "title": "Set your prices",
+          "description": "Choose what buyers pay and see your profit per checker.",
+          "complete": false
+        },
+        {
+          "id": "products",
+          "title": "Review availability",
+          "description": "Check which products are ready to sell today.",
+          "complete": false
+        },
+        {
+          "id": "share",
+          "title": "Share your store link",
+          "description": "Copy your finished link and start reaching buyers.",
+          "complete": false
+        }
+      ],
+      "prices": [],
+      "storefront": {
+        "url": "https://<sales-id:1>.contract.test",
+        "storeName": null,
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      }
+    }
+  },
+  "onboarding STOREFRONT_CONFIGURED": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Set your store name and store link before continuing",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "onboarding PRICES_CONFIGURED": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Set a valid price for each product before continuing",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "onboarding PRODUCTS_REVIEWED": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "IN_PROGRESS",
+      "currentStep": 3,
+      "completedCount": 1,
+      "totalSteps": 4,
+      "startedAt": "<time>",
+      "completedAt": null,
+      "lastDismissedAt": null,
+      "steps": [
+        {
+          "id": "store",
+          "title": "Name your store and link",
+          "description": "Give buyers a clear store name and an easy-to-share web link.",
+          "complete": false
+        },
+        {
+          "id": "prices",
+          "title": "Set your prices",
+          "description": "Choose what buyers pay and see your profit per checker.",
+          "complete": false
+        },
+        {
+          "id": "products",
+          "title": "Review availability",
+          "description": "Check which products are ready to sell today.",
+          "complete": true
+        },
+        {
+          "id": "share",
+          "title": "Share your store link",
+          "description": "Copy your finished link and start reaching buyers.",
+          "complete": false
+        }
+      ],
+      "prices": [],
+      "storefront": {
+        "url": "https://<sales-id:1>.contract.test",
+        "storeName": null,
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      }
+    }
+  },
+  "onboarding STOREFRONT_SHARED": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "IN_PROGRESS",
+      "currentStep": 4,
+      "completedCount": 2,
+      "totalSteps": 4,
+      "startedAt": "<time>",
+      "completedAt": null,
+      "lastDismissedAt": null,
+      "steps": [
+        {
+          "id": "store",
+          "title": "Name your store and link",
+          "description": "Give buyers a clear store name and an easy-to-share web link.",
+          "complete": false
+        },
+        {
+          "id": "prices",
+          "title": "Set your prices",
+          "description": "Choose what buyers pay and see your profit per checker.",
+          "complete": false
+        },
+        {
+          "id": "products",
+          "title": "Review availability",
+          "description": "Check which products are ready to sell today.",
+          "complete": true
+        },
+        {
+          "id": "share",
+          "title": "Share your store link",
+          "description": "Copy your finished link and start reaching buyers.",
+          "complete": true
+        }
+      ],
+      "prices": [],
+      "storefront": {
+        "url": "https://<sales-id:1>.contract.test",
+        "storeName": null,
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      }
+    }
+  },
+  "onboarding DISMISS": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "IN_PROGRESS",
+      "currentStep": 4,
+      "completedCount": 2,
+      "totalSteps": 4,
+      "startedAt": "<time>",
+      "completedAt": null,
+      "lastDismissedAt": "<time>",
+      "steps": [
+        {
+          "id": "store",
+          "title": "Name your store and link",
+          "description": "Give buyers a clear store name and an easy-to-share web link.",
+          "complete": false
+        },
+        {
+          "id": "prices",
+          "title": "Set your prices",
+          "description": "Choose what buyers pay and see your profit per checker.",
+          "complete": false
+        },
+        {
+          "id": "products",
+          "title": "Review availability",
+          "description": "Check which products are ready to sell today.",
+          "complete": true
+        },
+        {
+          "id": "share",
+          "title": "Share your store link",
+          "description": "Copy your finished link and start reaching buyers.",
+          "complete": true
+        }
+      ],
+      "prices": [],
+      "storefront": {
+        "url": "https://<sales-id:1>.contract.test",
+        "storeName": null,
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      }
+    }
+  },
+  "onboarding COMPLETE": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Complete the setup checklist before finishing onboarding",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "onboarding with an unknown action": {
+    "route": "POST /v1/agent-auth/onboarding",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "action must be one of the following values: START, STOREFRONT_CONFIGURED, PRICES_CONFIGURED, PRODUCTS_REVIEWED, STOREFRONT_SHARED, COMPLETE, DISMISS"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "sign out": {
+    "route": "POST /v1/agent-auth/logout",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ok": true
+    }
+  },
+  "sign out without a token": {
+    "route": "POST /v1/agent-auth/logout",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "sales channel": {
+    "route": "GET /v1/agent-auth/sales-channel",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "type": "WEB",
+      "publicId": "<sales-id:1>",
+      "slug": null,
+      "webSalesId": "<sales-id:1>",
+      "path": "/buy/<sales-id:1>",
+      "subdomainUrl": "https://<sales-id:1>.contract.test",
+      "storeName": null,
+      "tagline": null,
+      "logoUrl": null,
+      "bannerUrl": null,
+      "whatsappNumber": null,
+      "themePreset": "default",
+      "announcement": null
+    }
+  },
+  "sales channel without a token": {
+    "route": "GET /v1/agent-auth/sales-channel",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "public channel with nothing on sale": {
+    "route": "GET /v1/sales-channels/web/:webSalesId",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "channel": {
+        "type": "WEB",
+        "publicId": "<sales-id:1>",
+        "slug": null,
+        "webSalesId": "<sales-id:1>"
+      },
+      "agent": {
+        "displayName": "Ama Mensah",
+        "storeName": "Ama Mensah",
+        "tagline": null,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "whatsappNumber": null,
+        "themePreset": "default",
+        "announcement": null
+      },
+      "products": []
+    }
+  },
+  "public channel that does not exist": {
+    "route": "GET /v1/sales-channels/web/:webSalesId",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Sales channel not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "storefront": {
+    "route": "GET /v1/agent/storefront",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "type": "WEB",
+      "publicId": "<sales-id:1>",
+      "slug": null,
+      "webSalesId": "<sales-id:1>",
+      "path": "/buy/<sales-id:1>",
+      "subdomainUrl": "https://<sales-id:1>.contract.test",
+      "storeName": null,
+      "tagline": null,
+      "logoUrl": null,
+      "bannerUrl": null,
+      "whatsappNumber": null,
+      "themePreset": "default",
+      "announcement": null
+    }
+  },
+  "storefront without a token": {
+    "route": "GET /v1/agent/storefront",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "storefront updated": {
+    "route": "PATCH /v1/agent/storefront",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "type": "WEB",
+      "publicId": "ama-sells",
+      "slug": "ama-sells",
+      "webSalesId": "<sales-id:1>",
+      "path": "/buy/<sales-id:1>",
+      "subdomainUrl": "https://ama-sells.contract.test",
+      "storeName": "Ama Sells",
+      "tagline": "Checkers in a minute",
+      "logoUrl": "https://images.contract.test/logo.png",
+      "bannerUrl": "https://images.contract.test/banner.png",
+      "whatsappNumber": "0241112223",
+      "themePreset": "default",
+      "announcement": "Open every day"
+    }
+  },
+  "public channel by slug": {
+    "route": "GET /v1/sales-channels/web/:webSalesId",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "channel": {
+        "type": "WEB",
+        "publicId": "ama-sells",
+        "slug": "ama-sells",
+        "webSalesId": "<sales-id:1>"
+      },
+      "agent": {
+        "displayName": "Ama Mensah",
+        "storeName": "Ama Sells",
+        "tagline": "Checkers in a minute",
+        "logoUrl": "https://images.contract.test/logo.png",
+        "bannerUrl": "https://images.contract.test/banner.png",
+        "whatsappNumber": "0241112223",
+        "themePreset": "default",
+        "announcement": "Open every day"
+      },
+      "products": []
+    }
+  },
+  "sales channel with a slug": {
+    "route": "GET /v1/agent-auth/sales-channel",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "type": "WEB",
+      "publicId": "ama-sells",
+      "slug": "ama-sells",
+      "webSalesId": "<sales-id:1>",
+      "path": "/buy/<sales-id:1>",
+      "subdomainUrl": "https://ama-sells.contract.test",
+      "storeName": "Ama Sells",
+      "tagline": "Checkers in a minute",
+      "logoUrl": "https://images.contract.test/logo.png",
+      "bannerUrl": "https://images.contract.test/banner.png",
+      "whatsappNumber": "0241112223",
+      "themePreset": "default",
+      "announcement": "Open every day"
+    }
+  },
+  "storefront fields cleared": {
+    "route": "PATCH /v1/agent/storefront",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "type": "WEB",
+      "publicId": "ama-sells",
+      "slug": "ama-sells",
+      "webSalesId": "<sales-id:1>",
+      "path": "/buy/<sales-id:1>",
+      "subdomainUrl": "https://ama-sells.contract.test",
+      "storeName": "Ama Sells",
+      "tagline": null,
+      "logoUrl": null,
+      "bannerUrl": null,
+      "whatsappNumber": "0241112223",
+      "themePreset": "default",
+      "announcement": null
+    }
+  },
+  "storefront with a slug in use": {
+    "route": "PATCH /v1/agent/storefront",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Slug 'ama-sells' is already taken by another merchant.",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "storefront with a reserved slug": {
+    "route": "PATCH /v1/agent/storefront",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Slug 'admin' is reserved.",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "storefront with a malformed slug": {
+    "route": "PATCH /v1/agent/storefront",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "Slug must be 3-30 lowercase alphanumeric characters with single hyphens"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "storefront with an unknown field": {
+    "route": "PATCH /v1/agent/storefront",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "property owner should not exist"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "withdrawal code": {
+    "route": "POST /v1/agent-auth/withdrawals/otp",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "challengeId": "<uuid:1>",
+      "expiresAt": "<time>",
+      "phoneMask": "+233 •• ••• 2223"
+    }
+  },
+  "withdrawal code without a session": {
+    "route": "POST /v1/agent-auth/withdrawals/otp",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "withdrawal with a wrong code": {
+    "route": "POST /v1/agent-auth/withdrawals/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "withdrawal with a malformed code": {
+    "route": "POST /v1/agent-auth/withdrawals/verify",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "code must match /^\\d{6}$/ regular expression"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "withdrawal code of another agent": {
+    "route": "POST /v1/agent-auth/withdrawals/verify",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The verification code is invalid",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "empty orders": {
+    "route": "GET /v1/agent-auth/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [],
+      "pagination": {
+        "totalItems": 0,
+        "totalPages": 0,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false
+      }
+    }
+  },
+  "orders without a token": {
+    "route": "GET /v1/agent-auth/orders",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "empty sales-summary": {
+    "route": "GET /v1/agent-auth/sales-summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "today": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "profitMinor": "0"
+      },
+      "thisWeek": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "profitMinor": "0"
+      },
+      "total": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "profitMinor": "0"
+      }
+    }
+  },
+  "sales-summary without a token": {
+    "route": "GET /v1/agent-auth/sales-summary",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "empty prices": {
+    "route": "GET /v1/agent-auth/prices",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": []
+  },
+  "prices without a token": {
+    "route": "GET /v1/agent-auth/prices",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "admin agent detail": {
+    "route": "GET /v1/admin/agents/:agentId",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "name": "Ama Mensah",
+      "phoneMask": "+233 •• ••• 2223",
+      "status": "ACTIVE",
+      "createdAt": "<time>"
+    }
+  },
+  "admin agent detail for nobody": {
+    "route": "GET /v1/admin/agents/:agentId",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Agent not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "admin agent summary": {
+    "route": "GET /v1/admin/agents/:agentId/summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "total": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
+      "today": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
+      "thisWeek": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      }
+    }
+  },
+  "admin agent summary for nobody": {
+    "route": "GET /v1/admin/agents/:agentId/summary",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "thisWeek": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
+      "total": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
+      "today": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      }
+    }
+  },
+  "admin agent orders": {
+    "route": "GET /v1/admin/agents/:agentId/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [],
+      "pagination": {
+        "totalItems": 0,
+        "totalPages": 0,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false
+      }
+    }
+  },
+  "admin agent orders for nobody": {
+    "route": "GET /v1/admin/agents/:agentId/orders",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [],
+      "pagination": {
+        "totalItems": 0,
+        "totalPages": 0,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false
+      }
+    }
+  },
+  "admin agent with a malformed ID": {
+    "route": "GET /v1/admin/agents/:agentId",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Validation failed (uuid v 4 is expected)",
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "suspend as support": {
+    "route": "POST /v1/admin/agents/:agentId/suspend",
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient role",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "suspend without a reason": {
+    "route": "POST /v1/admin/agents/:agentId/suspend",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must not be blank",
+        "reason must be longer than or equal to 5 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "suspend": {
+    "route": "POST /v1/admin/agents/:agentId/suspend",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "name": "Ama Mensah",
+      "phoneMask": "+233 •• ••• 2223",
+      "status": "SUSPENDED"
+    }
+  },
+  "suspend twice": {
+    "route": "POST /v1/admin/agents/:agentId/suspend",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Agent is already suspended",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "session of a suspended agent": {
+    "route": "GET /v1/agent-auth/session",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "agent": {
+        "id": "<uuid:1>",
+        "tenantId": "<uuid:2>",
+        "name": "Ama Mensah",
+        "phoneMask": "+233 •• ••• 2223",
+        "status": "SUSPENDED"
+      }
+    }
+  },
+  "public channel of a suspended agent": {
+    "route": "GET /v1/sales-channels/web/:webSalesId",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Sales channel not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "restore": {
+    "route": "POST /v1/admin/agents/:agentId/restore",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "<uuid:1>",
+      "name": "Ama Mensah",
+      "phoneMask": "+233 •• ••• 2223",
+      "status": "ACTIVE"
+    }
+  },
+  "restore twice": {
+    "route": "POST /v1/admin/agents/:agentId/restore",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Agent is already active",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "restore nobody": {
+    "route": "POST /v1/admin/agents/:agentId/restore",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Agent not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  }
+}

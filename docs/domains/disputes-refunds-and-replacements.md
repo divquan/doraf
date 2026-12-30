@@ -86,10 +86,19 @@ original agent profit.
 
 ## Refund
 
+Administrators handle refunds on the **Refunds** page of the admin app. It lists
+refunds to approve, refunds that failed and why, and paid orders without vouchers
+for which a refund can be requested.
+
 Excess payments enter a `REQUESTED` refund queue. An Administrator lists and
 approves them with a recorded reason; approval creates durable provider-submission
 work but does not itself call Paystack. Provider submission and reconciliation
 remain asynchronous so an approval transaction never waits on an external API.
+
+Paystack would pay a repeated refund twice. So after approval, the Go service
+first looks for the refund there and only then asks for one. If it cannot be
+found for an hour after an unclear answer, it becomes `FAILED` with an alert, and
+an Administrator approves the same refund again.
 
 If Dashchecker cannot supply a valid replacement, an Administrator can refund the
 affected unit.

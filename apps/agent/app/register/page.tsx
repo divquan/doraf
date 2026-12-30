@@ -1,10 +1,9 @@
-import { AgentAuthFlow } from "@/components/agent-auth-flow"
-import { AuthPageShell } from "@/components/auth-page-shell"
+import type { Metadata } from "next"
+
+import { AuthFlow } from "@/components/auth-flow"
+
+export const metadata: Metadata = { title: "Open your store" }
 
 export default function RegisterPage() {
-  return (
-    <AuthPageShell>
-      <AgentAuthFlow mode="register" />
-    </AuthPageShell>
-  )
+  return <AuthFlow mode="register" />
 }

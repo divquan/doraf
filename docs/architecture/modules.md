@@ -1,10 +1,11 @@
 # API modules and ownership
 
 Status: Accepted direction  
-Last updated: 2026-07-30
+Last updated: 2026-12-30
 
-The NestJS API is organized by business capability rather than by generic
-controller, service, or database folders.
+Each capability below is a Go package under `apps/api/internal`, not a generic
+controller, service, or database folder. Small neighbours share one package: for
+example, orders and payments are both in `orders`.
 
 ## Identity
 

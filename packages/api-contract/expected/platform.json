@@ -1,0 +1,78 @@
+{
+  "live": {
+    "route": "GET /health/live",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "ok"
+    }
+  },
+  "ready": {
+    "route": "GET /health/ready",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "status": "ok",
+      "dependencies": [
+        "database"
+      ]
+    }
+  },
+  "catalog with nothing on sale": {
+    "route": "GET /v1/catalog/products",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": []
+  },
+  "catalog": {
+    "route": "GET /v1/catalog/products",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "code": "WASSCE",
+        "name": "WASSCE Checker",
+        "scopeDisclosure": "Checks WASSCE School candidate results across all years. It does not check BECE or private-candidate results.",
+        "disclosureVersion": 1
+      },
+      {
+        "code": "NOVDEC_PRIVATE",
+        "name": "NOV/DEC Private Checker",
+        "scopeDisclosure": "Checks WASSCE Private, ABCE, and GBCE candidate results across all years.",
+        "disclosureVersion": 1
+      }
+    ]
+  },
+  "unknown route": {
+    "message": "Cannot GET /v1/nothing-here",
+    "error": "Not Found",
+    "statusCode": 404
+  },
+  "unknown field": {
+    "route": "POST /v1/agent-auth/login/otp",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "property admin should not exist"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  }
+}

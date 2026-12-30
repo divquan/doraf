@@ -1,322 +1,180 @@
-# Dashchecker API
+# API
 
-NestJS API for Dashchecker's agent marketplace. Product and architecture requirements
-live in [`../../docs/README.md`](../../docs/README.md).
+One Go service: the HTTP API, the background work, and the scheduled jobs.
+[ADR-0016](../../docs/decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
+says why.
 
-## Local setup
+## Work on it
 
-Copy `.env.example` to `.env` and replace the placeholders. Supabase is used
-only as PostgreSQL:
-
-- `DATABASE_URL` is the runtime connection, normally the Supabase transaction
-  pooler URL.
-- `DIRECT_URL` is the direct database connection used by Prisma migrations.
-
-Then run:
+`pnpm dev` at the repository root runs it with the web apps
+([local development](../../docs/development.md)). To test it you need Go 1.27
+and Docker. From this directory:
 
 ```bash
-pnpm install
-pnpm --filter @dashchecker/api db:generate
-pnpm --filter @dashchecker/api db:migrate:deploy
-pnpm --filter @dashchecker/api db:seed
-pnpm --filter @dashchecker/api start:dev
+docker compose -f compose.test.yml -p dashchecker-api-test up -d --wait
+TEST_DATABASE_URL=postgresql://dashchecker_test:dashchecker_test@127.0.0.1:55434/dashchecker_test go test ./...
 ```
 
-## Deployment topology (Plan 004)
+| Command              | What it does                                                         |
+| -------------------- | -------------------------------------------------------------------- |
+| `pnpm dev`           | Runs it on port 3000 with a local database                           |
+| `pnpm build`         | Builds `dist/dashchecker`                                            |
+| `pnpm generate`      | Rebuilds the typed queries after a `queries.sql` or migration change |
+| `pnpm check:budgets` | Builds the image and measures size, memory, and speed                |
 
-One immutable image (`Dockerfile` pinned Node 20, `cloudbuild.yaml`) contains
-all three entrypoints — `dist/main.js`, `dist/task-main.js`, `dist/job-main.js` —
-with no `.env` files or build-arg secrets (frozen lockfile, `prisma generate` at
-build, non-root runtime). Production secrets are injected via Secret Manager.
+## Layout
 
-- Public API: `dashchecker-api` Cloud Run service, `node dist/main.js`,
-  `WORKER_ENABLED=false`, scale-to-zero, `maxInstances=10` / `concurrency=80`
-  bounded for the Supabase pooler. `GET /health/live` and `/health/ready`.
-- Private task consumer: `dashchecker-task-consumer` Cloud Run service,
-  `node dist/task-main.js`, `ingress=internal`, `allow-unauthenticated=false`,
-  scales to zero, `POST /internal/tasks/outbox` only. Invokable solely by the
-  Cloud Tasks OIDC service account
-  (`CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL` / `CLOUD_TASKS_AUDIENCE` pinned to the
-  consumer URL). Unauthenticated requests return `401/403`.
-- Cloud Tasks queue: `dashchecker-outbox` (region `us-central1`) with bounded
-  `maxAttempts=10`, `minBackoff=10s` / `maxBackoff=600s`, `maxDoublings=4`,
-  `maxConcurrentDispatches=50`, `maxDispatchesPerSecond=100`, pilot dead-letter
-  posture.
-- Cloud Run Jobs + Cloud Scheduler: 7 bounded jobs (`outbox-repair`,
-  `payment-initialization`, `payment-reconciliation`, `refund-reconciliation`,
-  `withdrawal-reconciliation`, `lease-recovery`, `invariant-audit`) via
-  `node dist/job-main.js <JOB_NAME>` with `WORKER_ENABLED=true`
-  `WORKER_EXECUTION=run-once`. Scheduler uses a dedicated `dashchecker-scheduler`
-  SA; see `deploy/README.md` and `deploy/gcloud/*`.
+- `cmd/dashchecker`: commands and wiring
+- `internal/platform`: what every domain shares
+- `internal/<domain>`: one package per module in
+  [modules.md](../../docs/architecture/modules.md), each with its `queries.sql`
+- `cmd/dashchecker/*_test.go`: whole purchases, withdrawals, and refunds, with
+  crowds, repeated webhooks, and crashes at every step. `random_test.go` does
+  everything at once in random order; `TEST_SEED` repeats a run and
+  `TEST_ROUNDS` makes it longer.
+- `migrations`: SQL applied in name order. Add files; never edit an applied one,
+  because `migrate` and `serve` refuse a changed file.
 
-Cloud Tasks is the sole immediate outbox path. No Redis/continuous worker is
-deployed. OTP delivery remains direct synchronous SMS and is never an outbox
-task. Do not treat Cloud Tasks acceptance (`QUEUED`) as `DISPATCHED`/`DELIVERED`;
-provider submission and final status are separate durable states.
+Transactions take their locks in one order, listed at `InTx` in
+`internal/platform/db/tx.go`. Follow it in new code, or two requests can block
+each other.
 
-## Background jobs (local)
+## Background work
 
-The HTTP API never starts background polling. Immediate work is dispatched via
-Cloud Tasks; scheduled recovery is bounded. For local use without Cloud Tasks:
+`serve` also sends messages, applies scheduled prices, pays withdrawals and
+refunds, and checks what is waiting at Paystack. Work is saved in the
+`outbox_event` table together with the change that needs it. It is tried up to ten times, then marked `FAILED` with an alert.
+
+To do one round by hand, for example after an outage, run `dashchecker job` with
+one of these names:
+
+| Job                         | What it does                                     | `serve` runs it |
+| --------------------------- | ------------------------------------------------ | --------------- |
+| `outbox-repair`             | Does all saved work that is due                  | all the time    |
+| `payment-initialization`    | Opens payments whose first attempt was cut short | every 2 minutes |
+| `payment-reconciliation`    | Asks Paystack about payments without an outcome  | every 5 minutes |
+| `withdrawal-reconciliation` | Asks Paystack about transfers to agents          | every 5 minutes |
+| `refund-reconciliation`     | Asks Paystack about refunds to buyers            | every 5 minutes |
+| `invariant-audit`           | Checks that the records add up                   | every day       |
+
+Alerts are log lines with the message `alert`. Set the two alert settings below
+to get them by email too. The template in Loops gets `problem` and `reference`.
+
+## Settings
+
+Any setting can come from a file instead: `NAME_FILE=/path` replaces `NAME`. The
+service lists every bad setting at once and never prints a secret.
+
+| Setting                                                                | Needed        | Meaning                                                   |
+| ---------------------------------------------------------------------- | ------------- | --------------------------------------------------------- |
+| `APP_ENV`                                                              |               | `development` (default) or `production`                   |
+| `PORT`                                                                 |               | Plain HTTP, 3000 by default and 8080 in the image         |
+| `DATABASE_URL`                                                         | yes           | Direct or session connection, not a transaction pooler    |
+| `DIRECT_URL`                                                           |               | Used by `migrate` and `seed` instead, for a separate role |
+| `DASHCHECKER_CRYPTO_KEYS_JSON`                                         | yes           | Nine keys, all different; see below                       |
+| `DASHCHECKER_STOREFRONT_URL`                                           | in production | Where buyers shop                                         |
+| `DASHCHECKER_WEB_APP_SECRET`                                           | in production | Shared with the three web apps; see below                 |
+| `PAYSTACK_SECRET_KEY`                                                  | yes           | `sk_live_` in production, `sk_test_` otherwise            |
+| `PAYSTACK_MODE`, `PAYSTACK_GUEST_EMAIL_DOMAIN`                         | in production | `live`, and a domain you control                          |
+| `INTERNAL_AUTH_RP_NAME`, `INTERNAL_AUTH_RP_ID`, `INTERNAL_AUTH_ORIGIN` | yes           | Administrator passkeys                                    |
+| `HUBTEL_CLIENT_ID`, `HUBTEL_CLIENT_SECRET`, `HUBTEL_SENDER_ID`         | together      | SMS                                                       |
+| `LOOPS_API_KEY`, `LOOPS_VOUCHER_TRANSACTIONAL_ID`                      | together      | Email                                                     |
+| `ALERT_EMAIL`, `LOOPS_ALERT_TRANSACTIONAL_ID`                          | together      | Email about problems, through Loops                       |
+| `TLS_DOMAINS`                                                          |               | Domains to serve over HTTPS, separated by commas          |
+
+`DASHCHECKER_CRYPTO_KEYS_JSON` is one JSON object with these names, each a value
+from `openssl rand -base64 32`: `VOUCHER_MASTER_KEY_BASE64`,
+`VOUCHER_FINGERPRINT_KEY_BASE64`, `SESSION_FINGERPRINT_KEY_BASE64`,
+`INTERNAL_ENROLLMENT_FINGERPRINT_KEY_BASE64`, `AGENT_PHONE_ENCRYPTION_KEY_BASE64`,
+`AGENT_PHONE_FINGERPRINT_KEY_BASE64`, `OTP_FINGERPRINT_KEY_BASE64`,
+`ORDER_CONTACT_ENCRYPTION_KEY_BASE64`, and
+`ORDER_CONTACT_FINGERPRINT_KEY_BASE64`. If they are lost, nobody can read the
+vouchers again. Keep two copies away from the server
+([ADR-0012](../../docs/decisions/ADR-0012-use-an-application-held-voucher-master-key.md)).
+
+How long codes and sessions last can be changed too, in seconds:
+`AGENT_AUTH_OTP_TTL_SECONDS` (300), `AGENT_AUTH_REGISTRATION_TTL_SECONDS` (900),
+`AGENT_AUTH_SESSION_TTL_SECONDS` (2592000),
+`INTERNAL_AUTH_CHALLENGE_TTL_SECONDS` (300),
+`INTERNAL_AUTH_SESSION_TTL_SECONDS` (28800), and
+`INTERNAL_ENROLLMENT_TTL_SECONDS` (900). `AGENT_AUTH_OTP_MAX_ATTEMPTS` is 5.
+
+The web apps call the API for everyone who uses them. Each sends the person's
+address with `DASHCHECKER_WEB_APP_SECRET`, so that rate limits count people and
+not web apps. Give all four the same value, from `openssl rand -hex 32`. Without
+it, everyone on one web app shares one limit.
+
+The web apps take the last address in `X-Forwarded-For`, which must be the one
+their own host added. If another proxy or CDN stands in front of that host,
+change `callerHeaders` in each app first.
+
+## Run it on a server
+
+`compose.yml` runs the image with a 64 MB limit, a read-only filesystem, no
+Linux capabilities, and no root user.
+
+1. Put `compose.yml` and an `api.env` with the settings that are not secret in
+   one directory.
+2. Put the secrets in `/etc/dashchecker/secrets`: `database-url`,
+   `crypto-keys.json`, `web-app-secret`, `paystack-secret-key`,
+   `hubtel-client-secret`, and `loops-api-key`. The service runs as user 65532,
+   so let that group read them:
+
+   ```bash
+   sudo chown -R root:65532 /etc/dashchecker/secrets
+   ```
+
+   ```bash
+   sudo chmod -R u=rX,g=rX,o= /etc/dashchecker/secrets
+   ```
+
+3. Create the schema and products, then start:
+
+   ```bash
+   docker compose run --rm api migrate
+   ```
+
+   ```bash
+   docker compose run --rm api seed
+   ```
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. On a new database, invite the first administrator. It prints a token to enter
+   at `/enroll` in the admin app within 15 minutes, and refuses if any member of
+   staff exists:
+
+   ```bash
+   docker compose run --rm api bootstrap-admin "Full Name"
+   ```
+
+Run `migrate` before starting each new version. `serve` refuses to start on an
+older schema.
+
+With `TLS_DOMAINS` set, the service gets and renews its own certificates from
+Let's Encrypt, and redirects plain HTTP. Ports 80 and 443 must be reachable. If
+something else handles HTTPS, leave it empty and forward to port 8080.
+
+### Back up and restore
+
+A backup is useless without the keys, and the keys must never be stored with it.
 
 ```bash
-pnpm --filter @dashchecker/api start:task-consumer   # private consumer: node dist/task-main.js
-JOB_NAME=outbox-repair pnpm --filter @dashchecker/api start:job
-JOB_NAME=all pnpm --filter @dashchecker/api start:job
+pg_dump -Fc "$DATABASE_URL" > dashchecker.dump
 ```
 
-For production, Cloud Run Jobs (or another authenticated scheduler) must invoke
-the bounded entrypoint — each run opens the app context, runs one bounded pass,
-and exits non-zero on failure:
+To restore, create an empty database, load the backup, point `database-url` at
+it, put the keys back, and start the service:
 
 ```bash
-JOB_NAME=payment-initialization pnpm --filter @dashchecker/api start:job
-JOB_NAME=payment-reconciliation pnpm --filter @dashchecker/api start:job
-JOB_NAME=refund-reconciliation pnpm --filter @dashchecker/api start:job
-JOB_NAME=withdrawal-reconciliation pnpm --filter @dashchecker/api start:job
-JOB_NAME=lease-recovery pnpm --filter @dashchecker/api start:job
-JOB_NAME=invariant-audit pnpm --filter @dashchecker/api start:job
+pg_restore --no-owner --exit-on-error -d "$NEW_DATABASE_URL" dashchecker.dump
 ```
 
-The job names are allowlisted in `src/job-main.ts`. Configure Cloud Scheduler
-to trigger Cloud Run Jobs with the platform's authenticated identity; do not
-expose the job command as a public HTTP mutation route. Configure Cloud Tasks
-to call the authenticated private task-consumer route for immediate work
-(`CLOUD_TASKS_TARGET_URL == CLOUD_TASKS_AUDIENCE == https://dashchecker-task-consumer-*/internal/tasks/outbox`).
-See `deploy/README.md` and `deploy/gcloud/*` for IAM least-privilege and
-verification gates.
-
-The current HTTP surface is:
-
-- `GET /health/live`
-- `GET /health/ready`
-- `GET /v1/catalog/products`
-- `POST /v1/admin/inventory/imports/preview` (Administrator)
-- `POST /v1/admin/inventory/imports` (Administrator)
-- `GET /v1/admin/inventory` (Administrator and Support)
-- `GET /v1/admin/inventory/batches/:batchId` (Administrator and Support)
-- `POST /v1/internal-auth/passkeys/registration/options`
-- `POST /v1/internal-auth/passkeys/registration/verify`
-- `POST /v1/internal-auth/passkeys/authentication/options`
-- `POST /v1/internal-auth/passkeys/authentication/verify`
-- `POST /v1/internal-auth/logout`
-- `POST /v1/admin/internal-users` (Administrator)
-- `POST /v1/admin/internal-users/:userId/enrollment-tokens` (Administrator)
-- `POST /v1/admin/agents/:agentId/suspend` (Administrator)
-- `POST /v1/admin/agents/:agentId/restore` (Administrator)
-- `POST /v1/admin/products/:productId/pricing-policies` (Administrator)
-- `POST /v1/admin/products/:productId/agent-overrides/:agentId` (Administrator)
-- `POST /v1/admin/products/:productId/status` (Administrator)
-- `POST /v1/agent-auth/registration/otp`
-- `POST /v1/agent-auth/registration/verify`
-- `POST /v1/agent-auth/registration/complete`
-- `POST /v1/agent-auth/login/otp`
-- `POST /v1/agent-auth/login/verify`
-- `GET /v1/agent-auth/session`
-- `GET /v1/agent-auth/prices`
-- `POST /v1/agent-auth/logout`
-- `POST /v1/agent-auth/prices/:productId`
-- `GET /v1/agent-auth/sales-channel`
-- `GET /v1/agent-wallet/summary` (authenticated agent)
-- `GET /v1/agent-wallet/transactions` (authenticated agent)
-- `GET /v1/agent-wallet/withdrawals` (authenticated agent)
-- `POST /v1/agent-wallet/withdrawals` (authenticated agent, fresh withdrawal token)
-- `POST /v1/agent-auth/withdrawals/otp` (authenticated agent)
-- `POST /v1/agent-auth/withdrawals/verify` (authenticated agent)
-- `GET /v1/admin/withdrawals` (Administrator)
-- `POST /v1/admin/withdrawals/:withdrawalId/approve` (Administrator)
-- `POST /v1/admin/withdrawals/:withdrawalId/reject` (Administrator)
-- `POST /v1/admin/withdrawals/:withdrawalId/finalize-transfer` (Administrator)
-- `POST /v1/admin/withdrawals/:withdrawalId/verify-transfer` (Administrator)
-- `GET /v1/sales-channels/web/:webSalesId` (public active-agent resolution)
-- `POST /v1/sales-channels/web/:webSalesId/orders` (public idempotent checkout)
-- `POST /v1/buyer-recovery/request` (public, generic recovery challenge)
-- `POST /v1/buyer-recovery/verify` (public, delivery-phone OTP verification)
-- `GET /v1/buyer-recovery/vouchers` (short-lived recovery bearer token)
-
-Products are seeded as `UNAVAILABLE`; checkout must not expose them until valid
-pricing and inventory exist.
-
-## Inventory import
-
-The inventory import routes require an active, unexpired internal Administrator
-session through a bearer token. Support sessions are denied. A committed import
-and its audit event are written in the same serializable database transaction.
-
-Internal operators use user-verified discoverable passkeys. Registration and
-authentication ceremonies expire after five minutes and are one-time. A valid
-assertion issues an opaque eight-hour bearer session; logout, expiry,
-suspension, and explicit revocation invalidate it.
-
-Authentication and invitation responses use `Cache-Control: no-store`. The
-administration web application must keep the returned bearer token in a secure,
-HTTP-only session cookie or server-side session and must not place it in browser
-local storage.
-
-Bootstrap the first Administrator only after applying migrations. The command
-loads `apps/api/.env` automatically:
+Then open a paid order and reveal its vouchers. With wrong keys this fails. Last,
+check that the records add up:
 
 ```bash
-pnpm --filter @dashchecker/api internal:bootstrap-admin -- "Administrator Name"
-```
-
-The command refuses to run once any internal user exists and prints one
-15-minute enrollment token exactly once. Use it with the registration-options
-endpoint, complete the browser WebAuthn ceremony, and send the result to the
-registration-verification endpoint. Later operators are invited through the
-Administrator-only internal-user endpoint.
-
-Agents register and sign in with Ghana phone numbers and six-digit SMS OTPs.
-Phone values are encrypted, indexed only through a keyed fingerprint, and never
-returned by the API. In development, sent OTPs are always written to the API
-terminal and never included in API responses; when Hubtel credentials are
-configured the real SMS is also sent best-effort and a Hubtel failure falls
-back to the logged code without blocking the OTP flow. Production refuses OTP
-delivery until a provider-backed SMS adapter is configured. Registration
-completion and authenticated sessions use separate short-lived opaque tokens.
-
-Agent suspension and restoration require an Administrator session and a recorded
-reason. Each action is serializable and appends an immutable audit event. A
-suspended agent can still sign in to their read-only portal. Agent account
-recovery is not exposed until its evidence policy is decided.
-
-Pricing policy and override writes are versioned by effective time. When a
-currently effective change makes an agent's active retail price invalid, the
-price is clamped to the nearest permitted boundary in the same transaction.
-Every automatic adjustment receives its own audit and outbox record. All three
-pricing write commands require an `Idempotency-Key` header. Future-dated changes
-enqueue activation-due work for the separately deployed worker, whose pricing
-handler applies the same clamping rules when the event becomes available.
-
-`InventoryImportService` supports validation preview and atomic commit for
-structured manual entries containing `serialNumber` and `pin`. The complete set
-is rejected when any entry is invalid or duplicates existing inventory. CSV
-upload is outside the MVP.
-
-The inventory overview reports authoritative voucher counts by product and
-state plus the 25 most recent committed batches. Batch detail returns only
-masked serial numbers and PINs with operational state; voucher ciphertext,
-fingerprints, and encryption-key material are never projected into these read
-responses. Both read routes require an Administrator or Support session and
-disable response caching.
-
-Inventory registration uses `InventoryModule.registerMasterKey()` and requires
-independent `VOUCHER_MASTER_KEY_BASE64` and `VOUCHER_FINGERPRINT_KEY_BASE64`
-runtime secrets. Voucher data keys are generated per batch and wrapped by the
-application-held master key. `SESSION_FINGERPRINT_KEY_BASE64` is a separate
-secret used to store only HMAC fingerprints of opaque session tokens, never the
-bearer tokens.
-`INTERNAL_ENROLLMENT_FINGERPRINT_KEY_BASE64` separately protects one-time
-operator enrollment tokens.
-
-## Web checkout foundation
-
-Public checkout creates a durable order, one immutable item snapshot per unit,
-the first Paystack-shaped payment attempt, and an all-or-nothing voucher
-reservation in one serializable transaction. Voucher selection uses
-deterministic PostgreSQL row locking with `SKIP LOCKED`; a checkout never
-receives a partial quantity. Repeating the same safe `Idempotency-Key` and body
-returns the existing order.
-
-Delivery phone, optional delivery email, and synthetic Paystack email are
-encrypted before persistence. API responses contain masks only.
-Development can temporarily fall back to the agent contact keys and the
-Paystack-valid `example.com` sandbox email domain; production requires independent
-`ORDER_CONTACT_ENCRYPTION_KEY_BASE64`,
-`ORDER_CONTACT_FINGERPRINT_KEY_BASE64`, and a controlled
-`PAYSTACK_GUEST_EMAIL_DOMAIN`.
-
-After the reservation commits, the API initializes a Paystack-hosted checkout
-and returns its short-lived access code to the storefront. The storefront opens
-Paystack InlineJS as a popup; payment details stay inside Paystack's UI.
-`PAYSTACK_MODE=sandbox` is required outside production and requires an
-`sk_test_` key. Live mode is rejected outside `NODE_ENV=production` and
-requires an `sk_live_` key. There is no simulated local payment adapter.
-
-Paystack webhook processing uses the exact raw request body and the documented
-HMAC-SHA512 signature. A reported success is verified against Paystack and must
-match the stored reference, amount, and currency. One serializable transaction
-then accepts the payment, sells and allocates every reserved voucher, appends
-one wallet sale credit, and creates durable SMS and optional email work.
-Duplicate processing returns the existing effects. Terminal failure releases
-the reservation. A definitive Paystack initialization rejection releases the
-reservation immediately. Network timeouts
-and provider 5xx responses remain in reconciliation because Dashchecker cannot safely
-assume that no payment prompt was sent. The API logs the Paystack HTTP status
-and a redacted provider reason alongside the payment reference.
-
-The same configured webhook endpoint receives Paystack transfer events. Transfer
-events only trigger provider verification; ledger settlement uses the verified
-reference, amount, currency, and status. There is no separate transfer webhook.
-
-Initialized attempts still need the continuously running timeout verification
-and reconciliation worker. Delivery provider calls are also a later slice; the
-current transaction commits durable delivery messages and outbox work only.
-
-## Buyer voucher recovery
-
-The buyer-facing `/recover` flow accepts the high-entropy order reference from a
-completed paid order and sends a one-time code to the immutable SMS delivery
-number. The request response is deliberately generic and has the same shape for
-known and unknown references. Successful verification issues a ten-minute,
-single-order bearer token that can reveal only that order's checker product and
-decrypted serial-number/PIN pairs.
-
-Recovery challenges have expiry and attempt limits. Requests, successful
-verification, and voucher reveals are audited without voucher secrets or buyer
-contact data. All recovery routes disable caching and are rate-limited. The web
-application keeps the short-lived bearer token only in component memory and
-never puts it in storage or a URL.
-
-In development, the recovery code is written only to the API terminal by the
-development SMS adapter. Production recovery requires a provider-backed SMS
-adapter; if delivery is unavailable, the public request still returns its
-generic response and logs only a safe challenge identifier.
-
-To use the Paystack sandbox locally, obtain a test secret key from the Paystack
-dashboard and set:
-
-```dotenv
-PAYSTACK_MODE=sandbox
-PAYSTACK_SECRET_KEY=sk_test_replace-me
-```
-
-Configure the Paystack dashboard webhook URL as
-`https://<public-api-host>/v1/payments/paystack/webhook`. A tunnel is required
-when Paystack needs to reach a locally running API.
-
-## Agent wallet, ledger, and withdrawals
-
-The agent-wallet endpoints provide authenticated agents with their balance,
-paginated transaction history, withdrawal request form, and withdrawal history.
-
-- **Signed Decimal String Contract:** All monetary fields (`ledgerBalanceMinor`, `activeHoldsMinor`, `withdrawableMinor`, `negativeBalanceMinor`, `amountMinor`) are returned as signed integer pesewa strings (e.g. `"2500"`, `"-500"`). Currency presentation formatting (`GHS 25.00`) is handled in the frontend.
-- **Atomic holds:** A fresh Dashchecker OTP authorizes one request. A serializable transaction rechecks funds and places the net payout plus GHS 1 fee on hold, preventing concurrent overspend.
-- **Approval and transfer:** Administrator approval revalidates the agent and wallet, then durable outbox work creates or reuses the current-phone Paystack recipient and initiates a uniquely referenced GHS transfer. Merchant transfer OTP can be completed from the administration queue.
-- **Settlement:** Verified success appends payout and fee debits and consumes the hold. Failure releases it. A later verified reversal appends an idempotent compensation credit without changing prior ledger rows.
-- **No GET Initialization:** Querying balance or transactions for an agent without wallet entries returns a zero summary and empty history without creating database records.
-- **Append-Only Immutability:** `ledger_entry` records are protected by a PostgreSQL trigger `prevent_ledger_entry_update_or_delete` rejecting any `UPDATE` or `DELETE` attempt at the database engine level.
-
-## Verification
-
-```bash
-pnpm --filter @dashchecker/api lint
-pnpm --filter @dashchecker/api typecheck
-pnpm --filter @dashchecker/api test --runInBand
-pnpm --filter @dashchecker/api test:e2e --runInBand
-pnpm --filter @dashchecker/api build
-```
-
-Database constraints run against an isolated local PostgreSQL container:
-
-```bash
-docker compose -f apps/api/compose.test.yml -p dashchecker-api-test up -d --wait
-
-DIRECT_URL=postgresql://dashchecker_test:dashchecker_test@127.0.0.1:55434/dashchecker_test \
-  pnpm --filter @dashchecker/api db:migrate:deploy
-
-TEST_DATABASE_URL=postgresql://dashchecker_test:dashchecker_test@127.0.0.1:55434/dashchecker_test \
-  pnpm --filter @dashchecker/api test:database
-
-docker compose -f apps/api/compose.test.yml -p dashchecker-api-test down
+docker compose run --rm api job invariant-audit
 ```

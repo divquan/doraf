@@ -1,0 +1,230 @@
+{
+  "no refunds": {
+    "route": "GET /v1/admin/refunds",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": []
+  },
+  "refunds without a session": {
+    "route": "GET /v1/admin/refunds",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "no exceptions": {
+    "route": "GET /v1/admin/orders/fulfillment-exceptions",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": []
+  },
+  "exceptions without a session": {
+    "route": "GET /v1/admin/orders/fulfillment-exceptions",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "refund requested": [
+    {
+      "state": "REQUESTED",
+      "reason": "EXCESS_PAYMENT",
+      "amount_minor": "1500",
+      "sent": false,
+      "attempt_count": 0,
+      "has_error": false
+    }
+  ],
+  "ledger with a second payment": [
+    {
+      "type": "SALE_CREDIT",
+      "amount_minor": "500"
+    }
+  ],
+  "approve without a reason": {
+    "route": "POST /v1/admin/refunds/:refundId/approve",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must be shorter than or equal to 500 characters",
+        "reason must be longer than or equal to 3 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "approve an unknown refund": {
+    "route": "POST /v1/admin/refunds/:refundId/approve",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Refund not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "approve as support": {
+    "route": "POST /v1/admin/refunds/:refundId/approve",
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient role",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "refund request": {
+    "amount": "1500",
+    "currency": "GHS",
+    "merchant_note": "dashchecker-refund-<uuid:1>",
+    "transaction": "<payment:1>"
+  },
+  "refund submitted": [
+    {
+      "state": "PENDING",
+      "reason": "EXCESS_PAYMENT",
+      "amount_minor": "1500",
+      "sent": true,
+      "attempt_count": 1,
+      "has_error": false
+    }
+  ],
+  "approve twice": {
+    "route": "POST /v1/admin/refunds/:refundId/approve",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Refund is no longer awaiting approval",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "refund completed": [
+    {
+      "state": "SUCCESS",
+      "reason": "EXCESS_PAYMENT",
+      "amount_minor": "1500",
+      "sent": true,
+      "attempt_count": 1,
+      "has_error": false
+    }
+  ],
+  "refund refused": [
+    {
+      "state": "FAILED",
+      "reason": "EXCESS_PAYMENT",
+      "amount_minor": "1500",
+      "sent": false,
+      "attempt_count": 1,
+      "has_error": true
+    }
+  ],
+  "refund uncertain": [
+    {
+      "state": "PENDING",
+      "reason": "EXCESS_PAYMENT",
+      "amount_minor": "1500",
+      "sent": false,
+      "attempt_count": 1,
+      "has_error": true
+    }
+  ],
+  "refund found": [
+    {
+      "state": "SUCCESS",
+      "reason": "EXCESS_PAYMENT",
+      "amount_minor": "1500",
+      "sent": true,
+      "attempt_count": 1,
+      "has_error": false
+    }
+  ],
+  "status of an exception": {
+    "route": "GET /v1/sales-channels/web/:webSalesId/orders/:orderReference",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "orderReference": "<order:1>",
+      "paymentState": "PAID",
+      "fulfillmentState": "EXCEPTION",
+      "payment": {
+        "reference": "<payment:1>",
+        "state": "SUCCESS",
+        "providerStatus": "success",
+        "displayText": "Continue securely in the Paystack checkout window.",
+        "authorizationExpiresAt": "<time>"
+      },
+      "delivery": {
+        "total": 0,
+        "pending": 0,
+        "delivered": 0,
+        "channels": []
+      }
+    }
+  },
+  "refund an order that is not an exception": {
+    "route": "POST /v1/admin/orders/fulfillment-exceptions/:orderId/refund-request",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Order is not awaiting fulfillment resolution",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "refund an exception without a reason": {
+    "route": "POST /v1/admin/orders/fulfillment-exceptions/:orderId/refund-request",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must be shorter than or equal to 500 characters",
+        "reason must be longer than or equal to 3 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  }
+}

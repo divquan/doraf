@@ -1,0 +1,38 @@
+name: Web
+
+on:
+  push:
+    paths:
+      - "apps/admin/**"
+      - "apps/agent/**"
+      - "apps/storefront/**"
+      - "packages/ui/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Design, types, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm design:check
+      - run: pnpm exec prettier --check "apps/{admin,agent,storefront}/{app,components,lib}/**/*.{ts,tsx}" "packages/ui/{src,scripts}/**/*.{ts,tsx,css,mjs}"
+      - run: pnpm turbo lint typecheck build --filter=admin --filter=agent --filter=storefront --filter=@workspace/ui

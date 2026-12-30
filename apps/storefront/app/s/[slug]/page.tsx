@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import Script from "next/script"
-import { StorefrontLandingView } from "@/components/storefront-landing-view"
+import { Store } from "@/components/_storefront/store"
 import { type StorefrontProduct } from "@/components/_storefront/types"
 import { ApiError, apiJson, apiRequest } from "@/lib/agent-api"
 
@@ -44,7 +44,8 @@ export async function generateMetadata(
     if (error instanceof ApiError && error.status === 404) {
       return {
         title: "Dashchecker store",
-        description: "Buy WAEC and BECE result checkers securely on Dashchecker.",
+        description:
+          "Buy WAEC and BECE result checkers securely on Dashchecker.",
         robots: { index: false, follow: true },
       }
     }
@@ -97,7 +98,7 @@ export default async function SubdomainStorefrontPage(
         src="https://js.paystack.co/v2/inline.js"
         strategy="afterInteractive"
       />
-      <StorefrontLandingView
+      <Store
         agent={storefront.agent}
         webSalesId={storefront.channel.publicId}
         products={storefront.products}

@@ -1,34 +1,16 @@
 import type { Metadata } from "next"
-import { Geist_Mono, DM_Sans, Noto_Serif } from "next/font/google"
 
 import "@workspace/ui/globals.css"
+import { fontVariables } from "@workspace/ui/lib/fonts"
 import { cn } from "@workspace/ui/lib/utils"
-
-const notoSerifHeading = Noto_Serif({
-  subsets: ["latin"],
-  variable: "--font-heading",
-})
-
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-sans" })
-
-const fontMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-})
 
 export const metadata: Metadata = {
   title: {
-    default: "Dashchecker Storefront",
-    template: "%s · Dashchecker Storefront",
+    default: "Dashchecker",
+    template: "%s · Dashchecker",
   },
-  description: "Buy automated checker passes and subscriptions.",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/favicon.svg", type: "image/svg+xml" },
-    ],
-    apple: "/apple-touch-icon.png",
-  },
+  description:
+    "Buy WAEC result checkers with Mobile Money, or sell them from a store of your own.",
 }
 
 export default function RootLayout({
@@ -38,17 +20,9 @@ export default function RootLayout({
 }>) {
   return (
     <html
+      data-scroll-behavior="smooth"
+      className={cn("light font-sans", fontVariables)}
       lang="en"
-      suppressHydrationWarning
-      style={{ colorScheme: "light" }}
-      className={cn(
-        "light",
-        "antialiased",
-        fontMono.variable,
-        "font-sans",
-        dmSans.variable,
-        notoSerifHeading.variable
-      )}
     >
       <body>{children}</body>
     </html>
