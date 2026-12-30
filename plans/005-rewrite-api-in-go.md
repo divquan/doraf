@@ -497,6 +497,8 @@ the existing launch gates.
   sale. A backup was restored on another PostgreSQL server. Its vouchers could
   be read with the saved keys and not with a wrong key, and the records added
   up.
+- A one-hour soak made 6,674 sales and 266,960 reads without a failure. Memory
+  stayed under 26 MB and did not grow after the first minutes.
 
 **Not done:** the server, the sandbox run through the real providers, and the
 24-hour soak. The [deployment to-do](../docs/planning/deployment-todo.md) lists

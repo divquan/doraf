@@ -113,6 +113,8 @@ As of 2026-12-30:
 - Rehearsal with the image on an empty database: migrate, seed, first
   administrator, a sale, a backup, and a restore on another PostgreSQL server.
   The restored vouchers were readable with the saved keys only.
+- One-hour soak on a development machine: 6,674 sales, no failures, and memory
+  under 26 MB
 - Web apps: rebuilt on one [design system](../design/design-system.md). On the
   production builds, a scripted browser went through buying, code recovery,
   agent sign-up, store setup, withdrawing, inventory, prices, refunds, payouts,
