@@ -7,10 +7,9 @@ import { agentSessionCookie, registrationCookie } from "@/lib/agent-session"
 export { agentSessionCookie, registrationCookie } from "@/lib/agent-session"
 
 function apiBaseUrl() {
-  return (process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1").replace(
-    /\/$/,
-    ""
-  )
+  return (
+    process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1"
+  ).replace(/\/$/, "")
 }
 
 /**
@@ -131,7 +130,11 @@ export function clearCookie(response: NextResponse, name: string) {
 
 export function requireSameOrigin(request: NextRequest) {
   const secFetchSite = request.headers.get("sec-fetch-site")
-  if (secFetchSite === "same-origin" || secFetchSite === "same-site" || secFetchSite === "none") {
+  if (
+    secFetchSite === "same-origin" ||
+    secFetchSite === "same-site" ||
+    secFetchSite === "none"
+  ) {
     return
   }
 

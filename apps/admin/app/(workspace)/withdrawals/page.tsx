@@ -1,32 +1,20 @@
-import { redirect } from "next/navigation"
-import { PageHeader } from "@/components/_workspace/page-header"
-import {
-  AdminWithdrawal,
-  WithdrawalOperations,
-} from "@/components/withdrawal-operations"
-import { apiJson, apiRequest } from "@/lib/internal-api"
+import type { Metadata } from "next"
+
+import { Page, PageHeader } from "@workspace/ui/components/page"
+
+import { Withdrawals } from "@/components/withdrawals"
+import { type Withdrawal } from "@/lib/types"
+import { read } from "@/lib/workspace"
+
+export const metadata: Metadata = { title: "Withdrawals" }
 
 export default async function WithdrawalsPage() {
-  const response = await apiRequest("/admin/withdrawals", {}, true)
-
-  if (response.status === 401) {
-    redirect("/login")
-  }
-  if (response.status === 403) {
-    redirect("/dashboard")
-  }
-
-  const withdrawals = (await apiJson(response)) as AdminWithdrawal[]
+  const withdrawals = await read<Withdrawal[]>("/admin/withdrawals")
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8">
-      <PageHeader
-        title="Withdrawals"
-        description="Review held wallet funds, approve Mobile Money transfers, and reconcile Paystack outcomes."
-      />
-      <section>
-        <WithdrawalOperations withdrawals={withdrawals} />
-      </section>
-    </div>
+    <Page>
+      <PageHeader title="Withdrawals" />
+      <Withdrawals withdrawals={withdrawals} />
+    </Page>
   )
 }

@@ -3,44 +3,26 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@workspace/ui/components/alert"
+
+import { Alert } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
-import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogPopup,
-  DialogTitle,
-} from "@workspace/ui/components/dialog"
+import { Section } from "@workspace/ui/components/card"
+import { Dialog, DialogPopup } from "@workspace/ui/components/dialog"
 import {
   Field,
   FieldDescription,
-  FieldGroup,
+  FieldError,
   FieldLabel,
 } from "@workspace/ui/components/field"
-import { Input } from "@workspace/ui/components/input"
-import { Spinner } from "@workspace/ui/components/spinner"
-import { readJson } from "@/lib/client-api"
-import { formatMoney, ghsToPesewas } from "@/lib/format"
+import { Input, MoneyInput } from "@workspace/ui/components/input"
+import { Stat, StatGroup } from "@workspace/ui/components/stat"
+import { money, parseCedis } from "@workspace/ui/lib/format"
+import { send } from "@workspace/ui/lib/request"
 
-export interface AgentWalletBalance {
-  ledgerBalanceMinor: string
-  activeHoldsMinor: string
-  withdrawableMinor: string
-}
+import { ActionForm } from "@/components/action-dialog"
+import { type Wallet } from "@/lib/types"
 
+// In pesewas: the fee and limits of docs/flows/agent-withdrawal.md.
 const FEE = 100n
 const LEAST = 1_000n
 const MOST = 5_000_000n
@@ -48,218 +30,157 @@ const MOST = 5_000_000n
 /** An agent's balance, and a way to pay them without a request. */
 export function AgentWallet({
   agentId,
-  isActive,
+  agentName,
+  active,
   wallet,
 }: {
   agentId: string
-  isActive: boolean
-  wallet: AgentWalletBalance
+  agentName: string
+  active: boolean
+  wallet: Wallet
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState("")
-  const [destination, setDestination] = useState("")
-  const [reason, setReason] = useState("")
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [started, setStarted] = useState(false)
-
-  const withdrawable = BigInt(wallet.withdrawableMinor)
-  const most = withdrawable - FEE < MOST ? withdrawable - FEE : MOST
-  const net = ghsToPesewas(amount)
-  const amountFits = net !== null && net >= LEAST && net <= most
-  const canPay = isActive && most >= LEAST
-
-  async function start(event: React.FormEvent) {
-    event.preventDefault()
-    setPending(true)
-    setError(null)
-    try {
-      await readJson(
-        await fetch(`/api/agents/${agentId}/manual-payouts`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            netAmountMinor: net?.toString(),
-            destination: destination.trim(),
-            reason: reason.trim(),
-          }),
-        })
-      )
-      setOpen(false)
-      setStarted(true)
-      setAmount("")
-      setDestination("")
-      setReason("")
-      router.refresh()
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "The payout could not be started"
-      )
-    } finally {
-      setPending(false)
-    }
-  }
+  const free = BigInt(wallet.withdrawableMinor) - FEE
+  const most = free < MOST ? free : MOST
+  const enough = most >= LEAST
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <CardTitle>Wallet</CardTitle>
-            <CardDescription>
-              Pay by hand when an agent cannot be paid through the normal
-              withdrawal, for example in cash.
-            </CardDescription>
-          </div>
-          <Button
-            disabled={!canPay}
-            onClick={() => {
-              setError(null)
-              setOpen(true)
-            }}
-            type="button"
-            variant="outline"
-          >
-            Start manual payout
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {started ? (
-          <Alert role="status">
-            <AlertTitle>The money is set aside</AlertTitle>
-            <AlertDescription>
-              <p>
-                Pay the agent now. Then confirm it under{" "}
-                <Link className="underline" href="/withdrawals">
-                  Withdrawals
-                </Link>
-                , or cancel it there to return the money to the wallet.
-              </p>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <Amount label="Can be paid out" value={wallet.withdrawableMinor} />
-          <Amount label="Set aside" value={wallet.activeHoldsMinor} />
-          <Amount label="Balance" value={wallet.ledgerBalanceMinor} />
-        </dl>
-        {!isActive ? (
-          <p className="text-xs text-muted-foreground">
-            A suspended agent cannot be paid. Restore the agent first.
-          </p>
-        ) : !canPay ? (
-          <p className="text-xs text-muted-foreground">
-            A payout is at least {formatMoney(LEAST)}, plus a fee of{" "}
-            {formatMoney(FEE)}.
-          </p>
-        ) : null}
-      </CardContent>
-
-      <Dialog
-        onOpenChange={(next) => {
-          if (!pending) setOpen(next)
-        }}
-        open={open}
-      >
+    <Section
+      action={
+        <Button
+          disabled={!active || !enough}
+          onClick={() => setOpen(true)}
+          size="sm"
+          variant="outline"
+        >
+          Pay by hand
+        </Button>
+      }
+      title="Earnings"
+    >
+      {started ? (
+        <Alert
+          action={
+            <Button render={<Link href="/withdrawals" />} size="sm">
+              Go to withdrawals
+            </Button>
+          }
+          title="The money is set aside"
+        >
+          Pay {agentName} now, then record the payment under Withdrawals. You
+          can cancel it there too.
+        </Alert>
+      ) : null}
+      <StatGroup of={3}>
+        <Stat
+          label="Can be paid out"
+          note={
+            active
+              ? enough
+                ? undefined
+                : `A payout is at least ${money(LEAST)}, plus ${money(FEE)} fee.`
+              : "Not while suspended."
+          }
+          value={money(wallet.withdrawableMinor)}
+        />
+        <Stat label="Set aside" value={money(wallet.activeHoldsMinor)} />
+        <Stat label="Balance" value={money(wallet.ledgerBalanceMinor)} />
+      </StatGroup>
+      <Dialog onOpenChange={setOpen} open={open}>
         <DialogPopup>
-          <form className="flex flex-col gap-4" onSubmit={start}>
-            <DialogHeader>
-              <DialogTitle>Start a manual payout</DialogTitle>
-              <DialogDescription>
-                This sets the money aside. It sends nothing: you pay the agent
-                yourself, and then confirm it under Withdrawals.
-              </DialogDescription>
-            </DialogHeader>
-            {error ? (
-              <Alert variant="destructive">
-                <AlertTitle>Not started</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="payout-amount">
-                  Amount the agent receives (GHS)
-                </FieldLabel>
-                <Input
-                  id="payout-amount"
-                  inputMode="decimal"
-                  onChange={(event) => setAmount(event.target.value)}
-                  value={amount}
-                />
-                <FieldDescription>
-                  From {formatMoney(LEAST)} to {formatMoney(most)}. The wallet
-                  is also charged the usual {formatMoney(FEE)} fee.
-                </FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="payout-destination">
-                  How the agent is paid
-                </FieldLabel>
-                <Input
-                  id="payout-destination"
-                  maxLength={120}
-                  minLength={3}
-                  onChange={(event) => setDestination(event.target.value)}
-                  placeholder="Cash at the office"
-                  value={destination}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="payout-reason">Reason</FieldLabel>
-                <Input
-                  id="payout-reason"
-                  maxLength={500}
-                  minLength={3}
-                  onChange={(event) => setReason(event.target.value)}
-                  placeholder="Mobile Money account is blocked"
-                  value={reason}
-                />
-                <FieldDescription>
-                  Written to the audit history. The agent sees it too.
-                </FieldDescription>
-              </Field>
-            </FieldGroup>
-            <DialogFooter>
-              <Button
-                disabled={pending}
-                onClick={() => setOpen(false)}
-                type="button"
-                variant="outline"
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={
-                  pending ||
-                  !amountFits ||
-                  destination.trim().length < 3 ||
-                  reason.trim().length < 3
-                }
-                type="submit"
-              >
-                {pending ? <Spinner data-icon="inline-start" /> : null}
-                Set money aside
-              </Button>
-            </DialogFooter>
-          </form>
+          <PayByHand
+            agentName={agentName}
+            most={most}
+            onPay={async (payout) => {
+              await send(`/api/agents/${agentId}/manual-payouts`, {
+                body: payout,
+              })
+              setOpen(false)
+              setStarted(true)
+              router.refresh()
+            }}
+          />
         </DialogPopup>
       </Dialog>
-    </Card>
+    </Section>
   )
 }
 
-function Amount({ label, value }: { label: string; value: string }) {
+function PayByHand({
+  agentName,
+  most,
+  onPay,
+}: {
+  agentName: string
+  most: bigint
+  onPay: (payout: {
+    netAmountMinor: string
+    destination: string
+    reason: string
+  }) => Promise<void>
+}) {
+  const [text, setText] = useState("")
+  const [destination, setDestination] = useState("")
+  const amount = parseCedis(text)
+  const problem =
+    text.trim() === ""
+      ? null
+      : amount === null
+        ? "Enter an amount, like 25.00."
+        : amount < LEAST
+          ? `The smallest payout is ${money(LEAST)}.`
+          : amount > most
+            ? `This agent can be paid up to ${money(most)}.`
+            : null
+
   return (
-    <div>
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums">
-        {formatMoney(value)}
-      </dd>
-    </div>
+    <ActionForm
+      confirm="Set money aside"
+      description="This sends nothing. It sets the money aside, you pay the agent yourself, and then you record it under Withdrawals."
+      onConfirm={(reason) =>
+        onPay({
+          netAmountMinor: String(amount),
+          destination: destination.trim(),
+          reason,
+        })
+      }
+      ready={
+        amount !== null && problem === null && destination.trim().length >= 3
+      }
+      reason={{ least: 3, label: "Reason, which the agent also sees" }}
+      title={`Pay ${agentName} by hand`}
+    >
+      <Field>
+        <FieldLabel htmlFor="payout-amount">Amount</FieldLabel>
+        <MoneyInput
+          aria-describedby="payout-amount-help"
+          aria-invalid={problem !== null}
+          id="payout-amount"
+          onChange={(event) => setText(event.target.value)}
+          value={text}
+        />
+        {problem ? (
+          <FieldError id="payout-amount-help">{problem}</FieldError>
+        ) : (
+          <FieldDescription id="payout-amount-help">
+            From {money(LEAST)} to {money(most)}. The usual {money(FEE)} fee
+            comes on top.
+          </FieldDescription>
+        )}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="payout-destination">How you pay</FieldLabel>
+        <Input
+          autoComplete="off"
+          id="payout-destination"
+          maxLength={120}
+          onChange={(event) => setDestination(event.target.value)}
+          placeholder="Cash at the office"
+          value={destination}
+        />
+      </Field>
+    </ActionForm>
   )
 }

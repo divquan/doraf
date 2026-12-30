@@ -1,21 +1,20 @@
-import { AgentAuthFlow } from "@/components/agent-auth-flow"
-import { AuthPageShell } from "@/components/auth-page-shell"
-import { apiRequest } from "@/lib/agent-api"
+import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-export default async function LoginPage() {
-  let hasValidSession = false
-  try {
-    hasValidSession = (await apiRequest("/agent-auth/session", {}, true)).ok
-  } catch {
-    // Render the login form so a temporary API outage does not create a
-    // redirect loop or prevent the user from retrying.
-  }
-  if (hasValidSession) redirect("/dashboard")
+import { AuthFlow } from "@/components/auth-flow"
+import { apiRequest } from "@/lib/agent-api"
 
-  return (
-    <AuthPageShell>
-      <AgentAuthFlow mode="login" />
-    </AuthPageShell>
-  )
+export const metadata: Metadata = { title: "Sign in" }
+
+export default async function LoginPage() {
+  let signedIn = false
+  try {
+    signedIn = (await apiRequest("/agent-auth/session", {}, true)).ok
+  } catch {
+    // Show the form, so that an API that is briefly away does not make a
+    // redirect loop or stop the person from trying again.
+  }
+  if (signedIn) redirect("/dashboard")
+
+  return <AuthFlow mode="login" />
 }

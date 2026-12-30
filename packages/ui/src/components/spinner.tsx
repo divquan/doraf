@@ -1,20 +1,23 @@
-import { cn } from "@workspace/ui/lib/utils"
-import { HugeiconsIcon } from "@hugeicons/react"
 import { Loading03Icon } from "@hugeicons/core-free-icons"
+
+import { Icon } from "@workspace/ui/components/icon"
+import { cn } from "@workspace/ui/lib/utils"
 
 function Spinner({
   className,
-  ...props
-}: Omit<React.ComponentProps<typeof HugeiconsIcon>, "icon">) {
+  size = "sm",
+}: {
+  className?: string
+  size?: "sm" | "md" | "lg"
+}) {
   return (
-    <HugeiconsIcon
-      icon={Loading03Icon}
-      strokeWidth={2}
-      data-slot="spinner"
-      role="status"
+    <Icon
+      aria-hidden={undefined}
       aria-label="Loading"
-      className={cn("size-4 animate-spin", className)}
-      {...props}
+      className={cn("animate-spin", className)}
+      icon={Loading03Icon}
+      role="status"
+      size={size}
     />
   )
 }

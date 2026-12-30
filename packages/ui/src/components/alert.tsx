@@ -1,76 +1,69 @@
 import * as React from "react"
+import {
+  Alert02Icon,
+  CheckmarkCircle02Icon,
+  InformationCircleIcon,
+} from "@hugeicons/core-free-icons"
 import { cva, type VariantProps } from "class-variance-authority"
 
+import { Icon } from "@workspace/ui/components/icon"
 import { cn } from "@workspace/ui/lib/utils"
 
-const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      variant: {
-        default: "bg-card text-card-foreground",
-        destructive:
-          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
-      },
+const alertVariants = cva("flex w-full gap-3 rounded-md p-4 text-sm", {
+  variants: {
+    variant: {
+      info: "bg-muted text-foreground",
+      success: "bg-success-subtle text-success",
+      warning: "bg-warning-subtle text-warning",
+      destructive: "bg-destructive-subtle text-destructive",
     },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
+  },
+  defaultVariants: { variant: "info" },
+})
 
+const alertIcons = {
+  info: InformationCircleIcon,
+  success: CheckmarkCircle02Icon,
+  warning: Alert02Icon,
+  destructive: Alert02Icon,
+} as const
+
+/**
+ * A message that belongs to the page or the form above it. The icon and the
+ * colour follow from the variant, so a screen cannot pair them differently.
+ */
 function Alert({
   className,
   variant,
+  title,
+  action,
+  children,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+}: Omit<React.ComponentProps<"div">, "title"> &
+  VariantProps<typeof alertVariants> & {
+    title?: React.ReactNode
+    action?: React.ReactNode
+  }) {
+  const kind = variant ?? "info"
   return (
     <div
-      data-slot="alert"
-      role="alert"
       className={cn(alertVariants({ variant }), className)}
+      data-slot="alert"
+      role={kind === "destructive" ? "alert" : "status"}
       {...props}
-    />
+    >
+      <Icon icon={alertIcons[kind]} size="md" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {title ? <p className="font-medium">{title}</p> : null}
+        {children ? (
+          <div className={cn("text-pretty", title && "text-foreground")}>
+            {children}
+          </div>
+        ) : null}
+        {action ? <div className="pt-2">{action}</div> : null}
+      </div>
+    </div>
   )
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-title"
-      className={cn(
-        "font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function AlertDescription({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-description"
-      className={cn(
-        "text-sm text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-action"
-      className={cn("absolute top-2 right-2", className)}
-      {...props}
-    />
-  )
-}
-
-export { Alert, AlertTitle, AlertDescription, AlertAction }
+export { Alert }

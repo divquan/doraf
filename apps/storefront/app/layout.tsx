@@ -1,27 +1,16 @@
 import type { Metadata } from "next"
-import { Geist_Mono, DM_Sans, Noto_Serif } from "next/font/google"
 
 import "@workspace/ui/globals.css"
+import { fontVariables } from "@workspace/ui/lib/fonts"
 import { cn } from "@workspace/ui/lib/utils"
-
-const notoSerifHeading = Noto_Serif({
-  subsets: ["latin"],
-  variable: "--font-heading",
-})
-
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-sans" })
-
-const fontMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-})
 
 export const metadata: Metadata = {
   title: {
-    default: "Dashchecker Storefront",
-    template: "%s · Dashchecker Storefront",
+    default: "Dashchecker",
+    template: "%s · Dashchecker",
   },
-  description: "Buy automated checker passes and subscriptions.",
+  description:
+    "Buy WAEC result checkers with Mobile Money, or sell them from a store of your own.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -37,19 +26,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      style={{ colorScheme: "light" }}
-      className={cn(
-        "light",
-        "antialiased",
-        fontMono.variable,
-        "font-sans",
-        dmSans.variable,
-        notoSerifHeading.variable
-      )}
-    >
+    <html className={cn("light font-sans", fontVariables)} lang="en">
       <body>{children}</body>
     </html>
   )

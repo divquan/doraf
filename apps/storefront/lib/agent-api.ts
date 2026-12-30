@@ -7,10 +7,9 @@ import { agentSessionCookie, registrationCookie } from "@/lib/agent-session"
 export { agentSessionCookie, registrationCookie } from "@/lib/agent-session"
 
 function apiBaseUrl() {
-  return (process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1").replace(
-    /\/$/,
-    ""
-  )
+  return (
+    process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1"
+  ).replace(/\/$/, "")
 }
 
 /**
@@ -132,7 +131,11 @@ export function clearCookie(response: NextResponse, name: string) {
 export function requireSameOrigin(request: NextRequest) {
   // 1. Check browser's built-in Sec-Fetch-Site header
   const secFetchSite = request.headers.get("sec-fetch-site")
-  if (secFetchSite === "same-origin" || secFetchSite === "same-site" || secFetchSite === "none") {
+  if (
+    secFetchSite === "same-origin" ||
+    secFetchSite === "same-site" ||
+    secFetchSite === "none"
+  ) {
     return
   }
 
@@ -170,12 +173,18 @@ export function requireSameOrigin(request: NextRequest) {
     const storefrontUrl = process.env.DASHCHECKER_STOREFRONT_URL
     if (storefrontUrl) {
       const parsedStorefront = new URL(
-        storefrontUrl.startsWith("http") ? storefrontUrl : `https://${storefrontUrl}`
+        storefrontUrl.startsWith("http")
+          ? storefrontUrl
+          : `https://${storefrontUrl}`
       )
-      const rootDomain = parsedStorefront.hostname.replace(/^www\./, "").toLowerCase()
+      const rootDomain = parsedStorefront.hostname
+        .replace(/^www\./, "")
+        .toLowerCase()
       if (
-        (originHostWithoutPort === rootDomain || originHostWithoutPort.endsWith(`.${rootDomain}`)) &&
-        (requestHostWithoutPort === rootDomain || requestHostWithoutPort.endsWith(`.${rootDomain}`))
+        (originHostWithoutPort === rootDomain ||
+          originHostWithoutPort.endsWith(`.${rootDomain}`)) &&
+        (requestHostWithoutPort === rootDomain ||
+          requestHostWithoutPort.endsWith(`.${rootDomain}`))
       ) {
         return
       }

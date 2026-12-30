@@ -1,435 +1,158 @@
-import { redirect } from "next/navigation"
+import type { Metadata } from "next"
 import Link from "next/link"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  SecurityCheckIcon,
-  ShoppingBag01Icon,
-  Tag01Icon,
-  MoneySend01Icon,
-  Wallet01Icon,
-  Calendar01Icon,
-  ChartLineIcon,
-  ArrowRight02Icon,
-} from "@hugeicons/core-free-icons"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@workspace/ui/components/alert"
-import { Badge } from "@workspace/ui/components/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
+
+import { Alert } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
-import { AgentPricingRow } from "@/components/pricing-grid"
-import { EarningsSummary } from "@/components/earnings-balance-card"
-import {
-  RecentOrdersTable,
-  AgentOrderItem,
-} from "@/components/_workspace/recent-orders-table"
-import { StoreShareBanner } from "@/components/_workspace/store-share-banner"
-import {
-  isPayoutDestination,
-  PayoutDestinationData,
-} from "@/components/_workspace/payout-destination"
-import { pesewasToGhs } from "@workspace/ui/lib/format"
-import { apiJson, apiRequest } from "@/lib/agent-api"
-import { getStorefrontConfig } from "@/lib/storefront-url"
+import { Card, Section } from "@workspace/ui/components/card"
+import { Page, PageHeader } from "@workspace/ui/components/page"
+import { Stat, StatGroup } from "@workspace/ui/components/stat"
+import { count, money } from "@workspace/ui/lib/format"
+
+import { OrdersList } from "@/components/orders-list"
+import { StoreLink } from "@/components/store-link"
 import { qrDataUrl } from "@/lib/qr"
+import { storeUrl } from "@/lib/storefront-url"
+import {
+  type AgentOrder,
+  type Paged,
+  type PricingRow,
+  type SalesSummary,
+  type SalesWindow,
+  type StoreSettings,
+  type WalletSummary,
+} from "@/lib/types"
+import { SMALLEST_DEBIT, withdrawalMinimum } from "@/lib/withdrawal"
+import { currentAgent, read } from "@/lib/workspace"
 
-interface AgentSession {
-  agent: {
-    id: string
-    tenantId: string
-    name: string
-    phoneMask: string
-    status: "ACTIVE" | "SUSPENDED"
-  }
-}
+export const metadata: Metadata = { title: "Home" }
 
-interface SalesChannel {
-  type: "WEB"
-  subdomainUrl: string
-  subdomain: string
-  slug: string | null
-  webSalesId: string
-}
-
-interface SalesSummaryResponse {
-  today: {
-    orderCount: number
-    unitsSold: number
-    profitMinor: string
-  }
-  thisWeek: {
-    orderCount: number
-    unitsSold: number
-    profitMinor: string
-  }
-  total: {
-    orderCount: number
-    unitsSold: number
-    profitMinor: string
-  }
-}
-
-interface PaginatedOrdersResponse {
-  items: AgentOrderItem[]
-}
+const sold = (window: SalesWindow) =>
+  window.unitsSold === 0
+    ? "No checkers sold"
+    : `${count(window.unitsSold, "checker")} sold`
 
 export default async function DashboardPage() {
-  const [
-    sessionRes,
-    pricesRes,
-    channelRes,
-    walletSummaryRes,
-    salesSummaryRes,
-    ordersRes,
-    destinationRes,
-  ] = await Promise.all([
-    apiRequest("/agent-auth/session", {}, true),
-    apiRequest("/agent-auth/prices", {}, true),
-    apiRequest("/agent-auth/sales-channel", {}, true),
-    apiRequest("/agent-wallet/summary", {}, true),
-    apiRequest("/agent-auth/sales-summary", {}, true),
-    apiRequest("/agent-auth/orders?page=1&limit=5", {}, true),
-    apiRequest("/agent-wallet/payout-destination", {}, true),
+  const [agent, rows, channel, wallet, sales, orders] = await Promise.all([
+    currentAgent(),
+    read<PricingRow[]>("/agent-auth/prices"),
+    read<StoreSettings>("/agent-auth/sales-channel"),
+    read<WalletSummary>("/agent-wallet/summary"),
+    read<SalesSummary>("/agent-auth/sales-summary"),
+    read<Paged<AgentOrder>>("/agent-auth/orders?page=1&limit=5"),
   ])
-
-  if (sessionRes.status === 401) {
-    redirect("/login")
-  }
-
-  const { agent } = (await apiJson(sessionRes)) as AgentSession
-  const prices = pricesRes.ok
-    ? ((await apiJson(pricesRes)) as AgentPricingRow[])
-    : []
-  const channel = channelRes.ok
-    ? ((await apiJson(channelRes)) as SalesChannel)
-    : null
-  const earningsSummary = walletSummaryRes.ok
-    ? ((await apiJson(walletSummaryRes)) as EarningsSummary)
-    : {
-        withdrawableMinor: "0",
-        ledgerBalanceMinor: "0",
-        activeHoldsMinor: "0",
-        currency: "GHS",
-      }
-  const salesSummary = salesSummaryRes.ok
-    ? ((await apiJson(salesSummaryRes)) as SalesSummaryResponse)
-    : {
-        today: { orderCount: 0, unitsSold: 0, profitMinor: "0" },
-        thisWeek: { orderCount: 0, unitsSold: 0, profitMinor: "0" },
-        total: { orderCount: 0, unitsSold: 0, profitMinor: "0" },
-      }
-  const ordersData = ordersRes.ok
-    ? ((await apiJson(ordersRes)) as PaginatedOrdersResponse)
-    : { items: [] }
-  const rawDestination = destinationRes.ok
-    ? ((await apiJson(destinationRes)) as PayoutDestinationData | null)
-    : null
-  const destination = isPayoutDestination(rawDestination) ? rawDestination : null
-  const firstName = agent.name.split(/\s+/)[0] ?? agent.name
-  // Re-derive the display URL from portal env (not the API's raw URL, which
-  // falls back to localhost when the API deployment lacks the storefront env).
-  const salesUrl = channel
-    ? getStorefrontConfig(channel.subdomainUrl).formatSubdomainUrl(
-        channel.slug || channel.webSalesId
-      )
-    : ""
-  const qr = salesUrl ? await qrDataUrl(salesUrl) : null
-
-  const setPricesCount = prices.filter(
-    (p) => p.pricing.retailPriceMinor !== null
-  ).length
-  const totalPricesCount = prices.length
+  const url = storeUrl(channel.slug || channel.webSalesId, channel.subdomainUrl)
+  const qr = await qrDataUrl(url)
+  const suspended = agent.status === "SUSPENDED"
+  const canWithdraw =
+    !suspended && BigInt(wallet.withdrawableMinor) >= SMALLEST_DEBIT
+  const held = BigInt(wallet.activeHoldsMinor) > 0n
+  const outOfStock = rows
+    .filter((row) => row.product.status === "UNAVAILABLE")
+    .map((row) => row.product.name)
+  // With no price at all the store is not set up yet, which the shell says.
+  const missing = rows.filter((row) => row.pricing.retailPriceMinor === null)
+  const withoutPrice =
+    suspended || missing.length === rows.length
+      ? []
+      : missing.map((row) => row.product.name)
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      {/* Welcome Header */}
-      <section className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Welcome, {firstName}.
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Track real-time sales velocity, share your storefront, and manage
-          earnings.
-        </p>
-      </section>
+    <Page>
+      <PageHeader title={`Hello, ${agent.name.split(/\s+/)[0]}`} />
 
-      {/* Suspension Alert */}
-      {agent.status === "SUSPENDED" ? (
-        <Alert variant="destructive">
-          <HugeiconsIcon icon={SecurityCheckIcon} />
-          <AlertTitle>Your account is read-only</AlertTitle>
-          <AlertDescription className="space-y-2">
-            <p>
-              You can review historical activity, but new sales and account
-              changes are disabled while the account is suspended.
-            </p>
-            <div className="flex gap-4 text-xs font-semibold underline underline-offset-2">
-              <a
-                href="mailto:support@dashchecker.com?subject=Agent%20Account%20Suspension"
-                className="hover:text-red-400"
-              >
-                Contact Support
-              </a>
-            </div>
-          </AlertDescription>
+      {outOfStock.length > 0 || withoutPrice.length > 0 ? (
+        <Alert
+          action={
+            withoutPrice.length > 0 ? (
+              <Button render={<Link href="/my-store" />} variant="outline">
+                Set prices
+              </Button>
+            ) : undefined
+          }
+          title="Not everything in your store is for sale"
+          variant="warning"
+        >
+          {outOfStock.length > 0 ? (
+            <p>Out of stock: {outOfStock.join(", ")}.</p>
+          ) : null}
+          {withoutPrice.length > 0 ? (
+            <p>No price yet: {withoutPrice.join(", ")}.</p>
+          ) : null}
         </Alert>
       ) : null}
 
-      {/* Hero Store Share Banner */}
-      {salesUrl ? (
-        <StoreShareBanner subdomainUrl={salesUrl} qrDataUrl={qr} />
-      ) : null}
-
-      {/* Dashboard Metrics Grid */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Available Payout */}
-        <div className="flex flex-col justify-between gap-1 rounded-xl bg-muted/50 p-4">
-          <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-            Available payout
-          </span>
-          <span className="font-mono text-2xl font-bold tracking-tight text-foreground">
-            {pesewasToGhs(earningsSummary.withdrawableMinor)}
-          </span>
-          <span className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              {destination
-                ? "Ready for transfer"
-                : "Set up a destination to withdraw"}
-            </span>
-            <Link
-              href="/earnings"
-              className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-            >
-              <span>Withdraw</span>
-              <HugeiconsIcon icon={ArrowRight02Icon} className="size-3.5" />
-            </Link>
-          </span>
-        </div>
-
-        {/* Card 2: Today's Sales */}
-        <div className="flex flex-col justify-between gap-1 rounded-xl bg-muted/50 p-4">
-          <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-            Today's Sales
-          </span>
-          <span className="text-2xl font-bold tracking-tight text-foreground">
-            {salesSummary.today.unitsSold}{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              checkers
-            </span>
-          </span>
-          <span className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-            <span>Profit today</span>
-            <span className="font-semibold text-foreground">
-              + {pesewasToGhs(salesSummary.today.profitMinor)}
-            </span>
-          </span>
-        </div>
-
-        {/* Card 3: This Week's Sales */}
-        <div className="flex flex-col justify-between gap-1 rounded-xl bg-muted/50 p-4">
-          <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-            This Week's Sales
-          </span>
-          <span className="text-2xl font-bold tracking-tight text-foreground">
-            {salesSummary.thisWeek.unitsSold}{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              checkers
-            </span>
-          </span>
-          <span className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-            <span>Profit this week</span>
-            <span className="font-semibold text-foreground">
-              + {pesewasToGhs(salesSummary.thisWeek.profitMinor)}
-            </span>
-          </span>
-        </div>
-
-        {/* Card 4: Total Earnings */}
-        <div className="flex flex-col justify-between gap-1 rounded-xl bg-muted/50 p-4">
-          <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-            Total Earnings
-          </span>
-          <span className="font-mono text-2xl font-bold tracking-tight text-foreground">
-            {pesewasToGhs(earningsSummary.ledgerBalanceMinor)}
-          </span>
-          <span className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-            <span>Checkers sold</span>
-            <span className="font-semibold text-foreground">
-              {salesSummary.total.unitsSold} units
-            </span>
-          </span>
-        </div>
-      </section>
-
-      {/* Main Dashboard Layout */}
-      <div className="grid w-full gap-6 lg:grid-cols-12">
-        {/* Left Column: Recent Purchases Table */}
-        <section className="lg:col-span-7 xl:col-span-8">
-          <RecentOrdersTable
-            orders={ordersData.items}
-            title="Recent Purchases"
-            description="Live stream of customer orders placed via your store link."
-            viewAllHref="/my-store?ordersPage=1"
-          />
-        </section>
-
-        {/* Right Column: Payout Destination & Quick Shortcuts */}
-        <section className="flex flex-col gap-6 lg:col-span-5 xl:col-span-4">
-          {/* Payout Destination Card */}
-          <Card>
-            <CardHeader className="flex flex-row items-start justify-between pb-2">
-              <div>
-                <CardTitle className="text-base font-semibold">
-                  Payout Destination
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Mobile Money account for earnings payouts.
-                </CardDescription>
-              </div>
-              <Link
-                href="/earnings"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                Manage
-              </Link>
-            </CardHeader>
-            <CardContent>
-              {destination ? (
-                <div className="flex items-center justify-between rounded-md border p-3">
-                  <div className="flex flex-col gap-0.5">
-                    <div className="text-xs font-semibold text-foreground">
-                      {destination.network} • {destination.accountName}
-                    </div>
-                    <div className="font-mono text-xs text-muted-foreground">
-                      {destination.phoneMask}
-                    </div>
-                  </div>
-                  <Badge variant="secondary" className="text-[10px]">
-                    Verified
-                  </Badge>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-3 rounded-md border p-3">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-xs font-semibold text-foreground">
-                      No payout destination yet
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      Set up a Mobile Money account to receive payouts.
-                    </span>
-                  </div>
-                  <Button
-                    render={<Link href="/earnings" />}
-                    size="sm"
-                    variant="outline"
-                  >
-                    Set Up
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Quick Shortcuts Card */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base font-semibold">
-                Quick Shortcuts
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Direct access to key workspace tools.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-1">
-              <div className="flex items-center justify-between border-b py-2 last:border-0">
-                <div className="flex items-center gap-3">
-                  <HugeiconsIcon
-                    icon={ShoppingBag01Icon}
-                    className="size-4 text-muted-foreground"
-                  />
-                  <div>
-                    <p className="text-xs leading-none font-medium">
-                      My Store & Orders
-                    </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Storefront setup & order history
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  render={<Link href="/my-store" />}
-                  size="sm"
-                  variant="outline"
-                >
-                  Go
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between border-b py-2 last:border-0">
-                <div className="flex items-center gap-3">
-                  <HugeiconsIcon
-                    icon={Tag01Icon}
-                    className="size-4 text-muted-foreground"
-                  />
-                  <div>
-                    <p className="text-xs leading-none font-medium">
-                      Pricing Setup
-                    </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {setPricesCount} of {totalPricesCount} checkers configured
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  render={<Link href="/pricing" />}
-                  size="sm"
-                  variant="outline"
-                >
-                  Edit
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between py-2">
-                <div className="flex items-center gap-3">
-                  <HugeiconsIcon
-                    icon={MoneySend01Icon}
-                    className="size-4 text-muted-foreground"
-                  />
-                  <div>
-                    <p className="text-xs leading-none font-medium">
-                      Request Payout
-                    </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Transfer earnings to MoMo
-                    </p>
-                  </div>
-                </div>
-                {agent.status === "SUSPENDED" ? (
-                  <Button disabled size="sm" variant="outline">
-                    Request
-                  </Button>
-                ) : (
-                  <Button
-                    render={<Link href="/earnings" />}
-                    size="sm"
-                    variant="outline"
-                  >
-                    Request
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-sm font-normal text-muted-foreground">
+              Ready to withdraw
+            </h2>
+            <p className="text-3xl font-semibold tabular-nums">
+              {money(wallet.withdrawableMinor)}
+            </p>
+            {wallet.isNegative ? (
+              <p className="text-destructive">
+                Your balance is {money(wallet.ledgerBalanceMinor)}. New profit
+                fills it first.
+              </p>
+            ) : held ? (
+              <p className="text-muted-foreground">
+                Another {money(wallet.activeHoldsMinor)} is on its way to you.
+              </p>
+            ) : !canWithdraw ? (
+              <p className="text-muted-foreground">{withdrawalMinimum}</p>
+            ) : null}
+          </div>
+          <Button
+            className="mt-auto w-full sm:w-fit"
+            render={
+              <Link href={canWithdraw ? "/earnings?withdraw=1" : "/earnings"} />
+            }
+            variant={canWithdraw ? "default" : "outline"}
+          >
+            {canWithdraw ? "Withdraw" : "See your earnings"}
+          </Button>
+        </Card>
+        <Card>
+          <h2 className="text-sm font-normal text-muted-foreground">
+            Your store
+          </h2>
+          <StoreLink qr={qr} url={url} />
+        </Card>
       </div>
-    </div>
+
+      <Section title="Your profit">
+        <StatGroup of={3}>
+          <Stat
+            label="Today"
+            note={sold(sales.today)}
+            value={money(sales.today.profitMinor)}
+          />
+          <Stat
+            label="This week"
+            note={sold(sales.thisWeek)}
+            value={money(sales.thisWeek.profitMinor)}
+          />
+          <Stat
+            label="Since you started"
+            note={sold(sales.total)}
+            value={money(sales.total.profitMinor)}
+          />
+        </StatGroup>
+      </Section>
+
+      <Section
+        action={
+          orders.items.length > 0 ? (
+            <Button render={<Link href="/orders" />} variant="link">
+              See all
+            </Button>
+          ) : undefined
+        }
+        title="Latest orders"
+      >
+        <OrdersList orders={orders.items} />
+      </Section>
+    </Page>
   )
 }

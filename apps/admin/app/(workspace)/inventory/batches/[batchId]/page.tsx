@@ -1,13 +1,9 @@
-import Link from "next/link"
-import { notFound, redirect } from "next/navigation"
+import type { Metadata } from "next"
+
 import { Badge } from "@workspace/ui/components/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
+import { Card, Section } from "@workspace/ui/components/card"
+import { Detail, DetailList } from "@workspace/ui/components/list"
+import { Page, PageHeader } from "@workspace/ui/components/page"
 import {
   Table,
   TableBody,
@@ -16,168 +12,82 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { formatDateTime, formatMoney } from "@/lib/format"
-import { ApiError, apiJson, apiRequest } from "@/lib/internal-api"
+import { count, dateOnly, dateTime, money } from "@workspace/ui/lib/format"
 
-interface InventoryBatchDetail {
-  id: string
-  product: { id: string; code: string; name: string }
-  vendorName: string
-  vendorReference: string
-  acquisitionDate: string
-  unitAcquisitionCostMinor: number
-  currency: string
-  sourceRowCount: number
-  acceptedRowCount: number
-  importedAt: string
-  uploader: { displayName: string } | null
-  vouchers: Array<{
-    id: string
-    serialMask: string
-    pinMask: string
-    availability: "AVAILABLE" | "RESERVED" | "SOLD" | "QUARANTINED" | "VOID"
-    disputeDisposition: "NONE" | "REPLACED" | "REFUNDED"
-    createdAt: string
-  }>
-}
+import { BackLink } from "@/components/back-link"
+import { voucherLabel } from "@/lib/labels"
+import { type BatchDetail } from "@/lib/types"
+import { read } from "@/lib/workspace"
 
-export default async function InventoryBatchPage({
+export const metadata: Metadata = { title: "Batch" }
+
+/** "**********0065" becomes "•••• 0065": only the end tells vouchers apart. */
+const mask = (value: string) => value.replace(/^\*+/, "•••• ")
+
+export default async function BatchPage({
   params,
-}: {
-  params: Promise<{ batchId: string }>
-}) {
+}: PageProps<"/inventory/batches/[batchId]">) {
   const { batchId } = await params
-  const response = await apiRequest(
-    `/admin/inventory/batches/${encodeURIComponent(batchId)}`,
-    {},
-    true
+  const batch = await read<BatchDetail>(
+    `/admin/inventory/batches/${encodeURIComponent(batchId)}`
   )
-  if (response.status === 401) redirect("/login")
-  if (response.status === 404) notFound()
-
-  let batch: InventoryBatchDetail
-  try {
-    batch = (await apiJson(response)) as InventoryBatchDetail
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound()
-    throw error
-  }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-5xl flex-col gap-8 p-6 md:p-10">
-      <header className="flex items-start justify-between gap-4">
-        <div className="space-y-3">
-          <Link
-            className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            href="/inventory"
-          >
-            ← Back to inventory
-          </Link>
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">
-              {batch.product.name} · {batch.product.code}
-            </p>
-            <h1 className="font-heading text-4xl">Inventory batch</h1>
-          </div>
-        </div>
-      </header>
-
+    <Page className="max-w-3xl">
+      <PageHeader
+        back={<BackLink href="/inventory">Inventory</BackLink>}
+        description={`${count(batch.acceptedRowCount, "voucher")} from ${batch.vendorName}`}
+        title={batch.product.name}
+      />
       <Card>
-        <CardHeader>
-          <CardTitle>{batch.vendorName}</CardTitle>
-          <CardDescription>{batch.vendorReference}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            <Detail
-              label="Accepted units"
-              value={String(batch.acceptedRowCount)}
-            />
-            <Detail
-              label="Unit acquisition cost"
-              value={formatMoney(
-                batch.unitAcquisitionCostMinor,
-                batch.currency
-              )}
-            />
-            <Detail label="Acquisition date" value={batch.acquisitionDate} />
-            <Detail label="Imported" value={formatDateTime(batch.importedAt)} />
-            <Detail
-              label="Entered by"
-              value={batch.uploader?.displayName ?? "Former operator"}
-            />
-            <Detail label="Source rows" value={String(batch.sourceRowCount)} />
-          </dl>
-        </CardContent>
+        <DetailList>
+          <Detail label="Reference">{batch.vendorReference}</Detail>
+          <Detail label="Bought on">{dateOnly(batch.acquisitionDate)}</Detail>
+          <Detail label="Cost each">
+            {money(batch.unitAcquisitionCostMinor)}
+          </Detail>
+          <Detail label="Added">
+            {dateTime(batch.importedAt)} by{" "}
+            {batch.uploader?.displayName ?? "a former operator"}
+          </Detail>
+          {batch.sourceRowCount === batch.acceptedRowCount ? null : (
+            <Detail label="Entered">
+              {count(batch.sourceRowCount, "voucher")}
+            </Detail>
+          )}
+        </DetailList>
       </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Voucher entries</CardTitle>
-          <CardDescription>
-            Credentials remain encrypted. Only masked values are shown here.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Section title="Vouchers">
+        <Card flush>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Serial number</TableHead>
                 <TableHead>PIN</TableHead>
-                <TableHead>Availability</TableHead>
-                <TableHead>Dispute</TableHead>
+                <TableHead numeric>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {batch.vouchers.map((voucher) => (
-                <TableRow key={voucher.id}>
-                  <TableCell className="font-mono">
-                    {voucher.serialMask}
-                  </TableCell>
-                  <TableCell className="font-mono">{voucher.pinMask}</TableCell>
-                  <TableCell>
-                    <StateBadge value={voucher.availability} />
-                  </TableCell>
-                  <TableCell>
-                    {voucher.disputeDisposition === "NONE"
-                      ? "—"
-                      : titleCase(voucher.disputeDisposition)}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {batch.vouchers.map((voucher) => {
+                const { text, variant } = voucherLabel(voucher)
+                return (
+                  <TableRow className="align-middle" key={voucher.id}>
+                    <TableCell className="font-mono">
+                      {mask(voucher.serialMask)}
+                    </TableCell>
+                    <TableCell className="font-mono">
+                      {mask(voucher.pinMask)}
+                    </TableCell>
+                    <TableCell numeric>
+                      <Badge variant={variant}>{text}</Badge>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
-    </main>
+        </Card>
+      </Section>
+    </Page>
   )
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-medium">{value}</dd>
-    </div>
-  )
-}
-
-function StateBadge({ value }: { value: string }) {
-  return (
-    <Badge
-      variant={
-        value === "AVAILABLE"
-          ? "secondary"
-          : value === "QUARANTINED" || value === "VOID"
-            ? "destructive"
-            : "outline"
-      }
-    >
-      {titleCase(value)}
-    </Badge>
-  )
-}
-
-function titleCase(value: string) {
-  return value.charAt(0) + value.slice(1).toLowerCase()
 }

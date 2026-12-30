@@ -1,18 +1,26 @@
-import { PasskeyEnrollmentForm } from "@/components/passkey-enrollment-form"
+import type { Metadata } from "next"
+import Link from "next/link"
+
+import { AuthPage } from "@/components/auth-page"
+import { PasskeyEnrollment } from "@/components/passkey-enrollment"
+
+export const metadata: Metadata = { title: "Set up your passkey" }
 
 export default function EnrollPage() {
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          Dashchecker Administration
-        </p>
-        <h1 className="font-heading text-4xl">Set up your passkey</h1>
-        <p className="text-muted-foreground">
-          Your enrollment token is short-lived and can only be used once.
-        </p>
-      </div>
-      <PasskeyEnrollmentForm />
-    </div>
+    <AuthPage
+      description="An administrator gave you an invitation code. It works once, and only for a short time."
+      footer={
+        <>
+          Already set up?{" "}
+          <Link className="text-link text-foreground" href="/login">
+            Sign in
+          </Link>
+        </>
+      }
+      title="Set up your passkey"
+    >
+      <PasskeyEnrollment />
+    </AuthPage>
   )
 }

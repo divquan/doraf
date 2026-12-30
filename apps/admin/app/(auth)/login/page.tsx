@@ -1,44 +1,35 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 
-import { PasskeyLoginForm } from "@/components/passkey-login-form"
+import { Alert } from "@workspace/ui/components/alert"
 
-export default function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ enrolled?: string }>
-}) {
-  return <LoginContent searchParams={searchParams} />
-}
+import { AuthPage } from "@/components/auth-page"
+import { PasskeyLogin } from "@/components/passkey-login"
 
-async function LoginContent({
-  searchParams,
-}: {
-  searchParams: Promise<{ enrolled?: string }>
-}) {
+export const metadata: Metadata = { title: "Sign in" }
+
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { enrolled } = await searchParams
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          Dashchecker Administration
-        </p>
-        <h1 className="font-heading text-4xl">Welcome back</h1>
-        <p className="text-muted-foreground">
-          Sign in to access internal operational tools.
-        </p>
-      </div>
+    <AuthPage
+      description="Use the passkey you set up for this account: your fingerprint, face, screen lock or security key."
+      footer={
+        <>
+          Were you invited?{" "}
+          <Link className="text-link text-foreground" href="/enroll">
+            Set up your passkey
+          </Link>
+        </>
+      }
+      title="Dashchecker administration"
+    >
       {enrolled ? (
-        <p className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm">
-          Passkey created. You can sign in now.
-        </p>
+        <Alert variant="success">
+          Your passkey is ready. Sign in with it now.
+        </Alert>
       ) : null}
-      <PasskeyLoginForm />
-      <p className="text-center text-sm text-muted-foreground">
-        Have an enrollment token?{" "}
-        <Link className="text-foreground underline" href="/enroll">
-          Create your passkey
-        </Link>
-      </p>
-    </div>
+      <PasskeyLogin />
+    </AuthPage>
   )
 }

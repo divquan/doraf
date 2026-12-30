@@ -1,16 +1,22 @@
-import { PageHeader } from "@/components/_workspace/page-header"
-import { InviteInternalUserForm } from "@/components/invite-internal-user-form"
+import type { Metadata } from "next"
+
+import { Page, PageHeader } from "@workspace/ui/components/page"
+
+import { InviteOperator } from "@/components/invite-operator"
+import { requireAdministrator } from "@/lib/workspace"
+
+export const metadata: Metadata = { title: "Operators" }
 
 export default async function OperatorsPage() {
+  await requireAdministrator()
+
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8">
+    <Page className="max-w-2xl">
       <PageHeader
+        description="Invite someone to work here. They set up their own passkey with a code that works once."
         title="Operators"
-        description="Only Administrators can issue enrollment tokens. The token is shown once and must be transferred through an approved secure channel."
       />
-      <section>
-        <InviteInternalUserForm />
-      </section>
-    </div>
+      <InviteOperator />
+    </Page>
   )
 }

@@ -15,6 +15,7 @@ const workspacePaths = [
   "/wallet",
   "/earnings",
   "/withdrawals",
+  "/orders",
   "/settings",
 ]
 
@@ -46,6 +47,7 @@ export const config = {
     "/wallet/:path*",
     "/earnings/:path*",
     "/withdrawals/:path*",
+    "/orders/:path*",
     "/settings/:path*",
     "/login",
     "/register",

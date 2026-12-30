@@ -15,7 +15,9 @@ function getRootDomain(hostHeader: string): string {
   const envUrl = process.env.DASHCHECKER_STOREFRONT_URL
   if (envUrl) {
     try {
-      const url = new URL(envUrl.startsWith("http") ? envUrl : `https://${envUrl}`)
+      const url = new URL(
+        envUrl.startsWith("http") ? envUrl : `https://${envUrl}`
+      )
       return url.hostname
     } catch {
       // fall through to host parsing
@@ -61,7 +63,8 @@ export function proxy(request: NextRequest) {
   }
 
   const rewriteUrl = request.nextUrl.clone()
-  rewriteUrl.pathname = pathname === "/" ? `/s/${subdomain}` : `/s/${subdomain}${pathname}`
+  rewriteUrl.pathname =
+    pathname === "/" ? `/s/${subdomain}` : `/s/${subdomain}${pathname}`
   return NextResponse.rewrite(rewriteUrl)
 }
 

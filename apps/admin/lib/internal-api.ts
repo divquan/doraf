@@ -6,10 +6,9 @@ import { NextRequest, NextResponse } from "next/server"
 const sessionCookieName = "dashchecker_internal_session"
 
 function apiBaseUrl() {
-  return (process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1").replace(
-    /\/$/,
-    ""
-  )
+  return (
+    process.env.DASHCHECKER_API_URL ?? "http://localhost:3000/v1"
+  ).replace(/\/$/, "")
 }
 
 /**
