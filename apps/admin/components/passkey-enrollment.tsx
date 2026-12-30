@@ -54,7 +54,9 @@ export function PasskeyEnrollment() {
   }
 
   return (
-    <form onSubmit={enroll}>
+    // As POST, the code cannot end up in the address if the form is sent before
+    // the page is ready.
+    <form method="post" onSubmit={enroll}>
       <FieldGroup>
         {error ? <Alert variant="destructive">{error}</Alert> : null}
         <Field>

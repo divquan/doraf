@@ -27,7 +27,7 @@ const steps = [
   },
   {
     title: "You keep the profit",
-    text: "It is in your balance at once. Cash out to Mobile Money.",
+    text: "It is in your balance at once. Withdraw it to Mobile Money.",
   },
 ]
 

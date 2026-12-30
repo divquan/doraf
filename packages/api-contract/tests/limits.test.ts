@@ -23,7 +23,7 @@ test("limits how often one address can try to sign in as staff", async () => {
 test("applies the limit each staff route asks for", async () => {
   const limited: Limited[] = [
     ["enrollment options", 5, "POST", `${passkeys}/registration/options`],
-    ["staff session", 20, "GET", "/v1/internal-auth/session"],
+    ["staff session", 240, "GET", "/v1/internal-auth/session"],
   ]
   const actual: Array<[string, number]> = []
   for (const route of limited) {

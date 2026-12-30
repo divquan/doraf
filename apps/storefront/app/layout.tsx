@@ -11,13 +11,6 @@ export const metadata: Metadata = {
   },
   description:
     "Buy WAEC result checkers with Mobile Money, or sell them from a store of your own.",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/favicon.svg", type: "image/svg+xml" },
-    ],
-    apple: "/apple-touch-icon.png",
-  },
 }
 
 export default function RootLayout({
@@ -26,7 +19,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html className={cn("light font-sans", fontVariables)} lang="en">
+    <html
+      data-scroll-behavior="smooth"
+      className={cn("light font-sans", fontVariables)}
+      lang="en"
+    >
       <body>{children}</body>
     </html>
   )

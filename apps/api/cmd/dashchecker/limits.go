@@ -15,7 +15,9 @@ var limits = map[string]httpx.Limit{
 	"POST /v1/internal-auth/passkeys/registration/verify":    perMinute(10),
 	"POST /v1/internal-auth/passkeys/authentication/options": perMinute(10),
 	"POST /v1/internal-auth/passkeys/authentication/verify":  perMinute(10),
-	"GET /v1/internal-auth/session":                          perMinute(20),
+	// Every page and every action of the admin app reads the session, and a whole
+	// office can share one address.
+	"GET /v1/internal-auth/session": perMinute(240),
 
 	// Agents also have a limit for each phone number, in internal/agents.
 	"POST /v1/agent-auth/registration/otp":      perMinute(10),

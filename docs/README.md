@@ -28,6 +28,7 @@ marked **Assumption** must be validated before they become requirements.
 ## Implementation entry points
 
 - [Local development with Docker Compose](development.md)
+- [Design system](design/design-system.md)
 - [System context](architecture/system-context.md)
 - [Logical data model](architecture/data-model.md)
 - [Domain state machines](architecture/state-machines.md)
@@ -48,6 +49,7 @@ marked **Assumption** must be validated before they become requirements.
 - `domains/` — behavior and ownership of individual business capabilities
 - `flows/` — end-to-end happy paths and failure paths
 - `architecture/` — system boundaries, data, security, and operations
+- `design/` — the design system of the web apps, and the reasons behind it
 - `decisions/` — durable architecture and product decision records
 - `planning/` — open questions, assumptions, risks, phases, and terminology
 

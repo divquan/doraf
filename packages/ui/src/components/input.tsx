@@ -23,7 +23,7 @@ function MoneyInput({ className, ...props }: React.ComponentProps<"input">) {
     <div className={cn("relative w-full", className)}>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-base text-muted-foreground sm:text-sm"
+        className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
       >
         GH₵
       </span>

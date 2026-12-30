@@ -12,13 +12,6 @@ export const metadata: Metadata = {
   },
   description: "Orders, stock, agents and money for Dashchecker staff.",
   robots: { index: false, follow: false },
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/favicon.svg", type: "image/svg+xml" },
-    ],
-    apple: "/apple-touch-icon.png",
-  },
 }
 
 export default function RootLayout({
@@ -28,6 +21,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
+      data-scroll-behavior="smooth"
       className={cn("font-sans", fontVariables)}
       lang="en"
       suppressHydrationWarning

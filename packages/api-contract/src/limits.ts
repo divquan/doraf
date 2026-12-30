@@ -11,12 +11,12 @@ export type Limited = [
 /** Calls until the answer is 429, and says how many were allowed. */
 export async function allowed(
   world: World,
-  [, , method, path]: Limited,
+  [, expected, method, path]: Limited,
   ip: string
 ): Promise<number> {
   const headers = callerHeaders(ip)
   const body = method === "POST" ? {} : undefined
-  for (let count = 0; count < 40; count += 1) {
+  for (let count = 0; count <= expected + 10; count += 1) {
     const response = await world.api.call(method, path, { body, headers })
     if (response.status === 429) {
       return count
