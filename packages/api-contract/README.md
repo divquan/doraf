@@ -46,7 +46,8 @@ needed, and calls to any other outside address are blocked.
 - **Direct checks** for what a recording cannot show: overselling, double
   spending, rate limits, encryption formats, and secrets in the logs.
 - **Both at once.** `interop.test.ts` runs the two APIs on one database made by
-  NestJS, so it needs both built. Each must read what the other wrote.
+  NestJS, so it needs both built. Each must read what the other wrote, and finish
+  orders that the other started.
 - **Known problems.** `testKnownProblem` marks a problem numbered in Plan 005.
   On a target that lists the number in `knownProblems`, the test must fail. Once
   the problem is fixed the run fails until the number is removed.
@@ -69,5 +70,5 @@ fails the test unless it is named there.
 serves only some routes so far, so CI runs only the files listed in
 `.github/workflows/api.yml` against it; each phase of the plan adds more. The tests should not need to change.
 
-`outboxTask` is `null` there because the outbox will run inside the API. Remove
+`outboxTask` is `null` there because the outbox runs inside the API. Remove
 that route from `src/routes.ts` once the NestJS API is gone.

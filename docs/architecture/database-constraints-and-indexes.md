@@ -216,18 +216,20 @@ Lock or conditionally update the order, accepted attempt, reservation, and
 wallet coordination records in deterministic order. Database uniqueness remains
 the final defense against duplicate effects.
 
-### Serializable retries
+### Isolation and retries
 
-Use Prisma's `Serializable` isolation selectively for high-contention financial
-and inventory transactions. Retry serialization failure or deadlock errors with
-a small bounded policy and fresh state reads.
+Retry serialization failures and deadlocks with a small bounded policy and fresh
+state reads.
 
 Do not retry arbitrary external provider calls as part of the database
 transaction retry.
 
-The order service currently creates checkouts at serializable isolation with
-three immediate retries, and simultaneous checkouts fail often even with enough
-stock.
+The NestJS order service creates checkouts at serializable isolation with three
+immediate retries, and simultaneous checkouts fail often even with enough stock.
 [ADR-0016](../decisions/ADR-0016-run-the-api-as-one-small-go-service.md)
 chose read-committed with the explicit locks described above for checkout and
-payment acceptance. Each transaction takes its locks in one fixed order.
+payment acceptance, and the Go service in `apps/api-go` works that way. Each
+transaction takes its locks in one fixed order: idempotency record, product,
+payment attempt, order, reservation, vouchers, wallet. Checkout skips vouchers
+that another transaction holds. If too few remain but enough are still for sale,
+it tries again, up to eight times with random pauses.

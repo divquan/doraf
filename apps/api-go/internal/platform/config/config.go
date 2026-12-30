@@ -36,6 +36,7 @@ type Config struct {
 	Paystack Paystack
 	Hubtel   *Hubtel // nil when SMS is not configured
 	Loops    *Loops  // nil when email is not configured
+	Alerts   *Alerts // nil when problems only go to the logs
 	Agents   Agents
 	Internal Internal
 
@@ -85,6 +86,12 @@ type Loops struct {
 	URL             string
 }
 
+// Alerts says where to send email about problems that need a person.
+type Alerts struct {
+	Email           string
+	TransactionalID string // of a template in Loops
+}
+
 type Agents struct {
 	OTPTTL          time.Duration
 	OTPMaxAttempts  int
@@ -118,6 +125,7 @@ func Load(lookup Lookup) (Config, error) {
 		Paystack:      r.paystack(production),
 		Hubtel:        r.hubtel(),
 		Loops:         r.loops(),
+		Alerts:        r.alerts(),
 		StorefrontURL: r.storefrontURL(production),
 		WebAppSecret:  r.webAppSecret(production),
 		Agents: Agents{
@@ -351,6 +359,19 @@ func (r *reader) loops() *Loops {
 		r.fail("LOOPS_API_KEY and LOOPS_VOUCHER_TRANSACTIONAL_ID must be set together")
 	}
 	return &loops
+}
+
+func (r *reader) alerts() *Alerts {
+	alerts := Alerts{Email: r.optional("ALERT_EMAIL"), TransactionalID: r.optional("LOOPS_ALERT_TRANSACTIONAL_ID")}
+	switch {
+	case alerts.Email == "" && alerts.TransactionalID == "":
+		return nil
+	case alerts.Email == "" || alerts.TransactionalID == "" || r.optional("LOOPS_API_KEY") == "":
+		r.fail("ALERT_EMAIL, LOOPS_ALERT_TRANSACTIONAL_ID, and LOOPS_API_KEY must be set together")
+	case !strings.Contains(alerts.Email, "@"):
+		r.fail("ALERT_EMAIL must be an email address")
+	}
+	return &alerts
 }
 
 // provider allows plain HTTP only on this machine, for tests with fake servers.

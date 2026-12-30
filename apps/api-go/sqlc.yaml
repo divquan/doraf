@@ -29,6 +29,17 @@ sql:
           - { db_type: delivery_message_state, go_type: string }
           - { db_type: voucher_availability, go_type: string }
           - { db_type: voucher_dispute_disposition, go_type: string }
+          - { db_type: payment_attempt_state, go_type: string }
+          - { db_type: payment_attempt_classification, go_type: string }
+          - { db_type: payment_event_processing_state, go_type: string }
+          - { db_type: order_payment_state, go_type: string }
+          - { db_type: order_fulfillment_state, go_type: string }
+          - { db_type: order_item_fulfillment_state, go_type: string }
+          - { db_type: inventory_reservation_state, go_type: string }
+          - { db_type: delivery_attempt_state, go_type: string }
+          - { db_type: voucher_allocation_type, go_type: string }
+          - { db_type: order_channel_type, go_type: string }
+          - { db_type: ledger_entry_type, go_type: string }
   - schema: migrations
     engine: postgresql
     queries: internal/operations/queries.sql
@@ -77,3 +88,19 @@ sql:
         <<: *go
         package: inventorydb
         out: internal/inventory/inventorydb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/wallet/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: walletdb
+        out: internal/wallet/walletdb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/delivery/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: deliverydb
+        out: internal/delivery/deliverydb

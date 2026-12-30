@@ -169,6 +169,19 @@ func (q *Queries) CreatePolicy(ctx context.Context, arg CreatePolicyParams) (Cre
 	return i, err
 }
 
+const currentPolicyID = `-- name: CurrentPolicyID :one
+SELECT id FROM product_pricing_policy
+WHERE product_id = $1 AND effective_from <= statement_timestamp()
+  AND (effective_to IS NULL OR effective_to > statement_timestamp())
+`
+
+func (q *Queries) CurrentPolicyID(ctx context.Context, productID string) (string, error) {
+	row := q.db.QueryRow(ctx, currentPolicyID, productID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const endOverrideAt = `-- name: EndOverrideAt :exec
 UPDATE agent_pricing_override
 SET effective_to = $3::timestamptz, updated_at = now()
@@ -296,6 +309,19 @@ func (q *Queries) GetPolicyAt(ctx context.Context, arg GetPolicyAtParams) (Produ
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const isOverrideInForce = `-- name: IsOverrideInForce :one
+SELECT EXISTS (SELECT FROM agent_pricing_override
+  WHERE id = $1 AND effective_from <= statement_timestamp()
+    AND (effective_to IS NULL OR effective_to > statement_timestamp()))
+`
+
+func (q *Queries) IsOverrideInForce(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, isOverrideInForce, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listAgentPrices = `-- name: ListAgentPrices :many

@@ -10,6 +10,52 @@ import (
 	"time"
 )
 
+const consumeReservation = `-- name: ConsumeReservation :exec
+UPDATE inventory_reservation SET state = 'CONSUMED', version = version + 1, updated_at = now()
+WHERE order_id = $1 AND state = 'ACTIVE'
+`
+
+func (q *Queries) ConsumeReservation(ctx context.Context, orderID string) error {
+	_, err := q.db.Exec(ctx, consumeReservation, orderID)
+	return err
+}
+
+const countAvailable = `-- name: CountAvailable :one
+SELECT count(*) FROM voucher WHERE product_id = $1 AND availability = 'AVAILABLE'
+`
+
+func (q *Queries) CountAvailable(ctx context.Context, productID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countAvailable, productID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createReservation = `-- name: CreateReservation :exec
+INSERT INTO inventory_reservation (id, order_id, payment_attempt_id, product_id,
+  expires_at, updated_at)
+VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5::float8), now())
+`
+
+type CreateReservationParams struct {
+	ID               string  `json:"id"`
+	OrderID          string  `json:"orderId"`
+	PaymentAttemptID string  `json:"paymentAttemptId"`
+	ProductID        string  `json:"productId"`
+	Seconds          float64 `json:"seconds"`
+}
+
+func (q *Queries) CreateReservation(ctx context.Context, arg CreateReservationParams) error {
+	_, err := q.db.Exec(ctx, createReservation,
+		arg.ID,
+		arg.OrderID,
+		arg.PaymentAttemptID,
+		arg.ProductID,
+		arg.Seconds,
+	)
+	return err
+}
+
 const findVouchers = `-- name: FindVouchers :many
 SELECT serial_fingerprint, pin_fingerprint
 FROM voucher
@@ -219,6 +265,68 @@ func (q *Queries) ListBatches(ctx context.Context, id *string) ([]ListBatchesRow
 	return items, nil
 }
 
+const listSoldVouchers = `-- name: ListSoldVouchers :many
+SELECT item.id AS item_id, item.position, v.id, v.product_id, v.batch_id, v.crypto_version,
+  b.encrypted_data_key, v.serial_ciphertext, v.serial_nonce, v.serial_auth_tag,
+  v.pin_ciphertext, v.pin_nonce, v.pin_auth_tag
+FROM order_item item
+JOIN voucher_allocation a ON a.order_item_id = item.id
+JOIN voucher v ON v.id = a.voucher_id
+JOIN inventory_batch b ON b.id = v.batch_id
+WHERE item.order_id = $1 AND item.fulfillment_state = 'COMPLETE'
+ORDER BY item.position
+`
+
+type ListSoldVouchersRow struct {
+	ItemID           string `json:"itemId"`
+	Position         int32  `json:"position"`
+	ID               string `json:"id"`
+	ProductID        string `json:"productId"`
+	BatchID          string `json:"batchId"`
+	CryptoVersion    int32  `json:"cryptoVersion"`
+	EncryptedDataKey []byte `json:"encryptedDataKey"`
+	SerialCiphertext []byte `json:"serialCiphertext"`
+	SerialNonce      []byte `json:"serialNonce"`
+	SerialAuthTag    []byte `json:"serialAuthTag"`
+	PinCiphertext    []byte `json:"pinCiphertext"`
+	PinNonce         []byte `json:"pinNonce"`
+	PinAuthTag       []byte `json:"pinAuthTag"`
+}
+
+func (q *Queries) ListSoldVouchers(ctx context.Context, orderID string) ([]ListSoldVouchersRow, error) {
+	rows, err := q.db.Query(ctx, listSoldVouchers, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSoldVouchersRow
+	for rows.Next() {
+		var i ListSoldVouchersRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Position,
+			&i.ID,
+			&i.ProductID,
+			&i.BatchID,
+			&i.CryptoVersion,
+			&i.EncryptedDataKey,
+			&i.SerialCiphertext,
+			&i.SerialNonce,
+			&i.SerialAuthTag,
+			&i.PinCiphertext,
+			&i.PinNonce,
+			&i.PinAuthTag,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStock = `-- name: ListStock :many
 SELECT p.id, p.code, p.name, p.status, count(v.id) AS total,
   count(v.id) FILTER (WHERE v.availability = 'AVAILABLE') AS available,
@@ -282,6 +390,69 @@ func (q *Queries) ListStock(ctx context.Context) ([]ListStockRow, error) {
 	return items, nil
 }
 
+const lockReservedVouchers = `-- name: LockReservedVouchers :many
+SELECT i.voucher_id FROM inventory_reservation r
+JOIN inventory_reservation_item i ON i.reservation_id = r.id
+WHERE r.order_id = $1 AND r.state = 'ACTIVE'
+ORDER BY i.voucher_id FOR UPDATE OF r
+`
+
+// An order holds vouchers through one payment attempt at a time.
+func (q *Queries) LockReservedVouchers(ctx context.Context, orderID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, lockReservedVouchers, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var voucher_id string
+		if err := rows.Scan(&voucher_id); err != nil {
+			return nil, err
+		}
+		items = append(items, voucher_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockVouchersToSell = `-- name: LockVouchersToSell :many
+SELECT v.id FROM voucher v
+JOIN inventory_batch b ON b.id = v.batch_id
+WHERE v.product_id = $1 AND v.availability = 'AVAILABLE'
+ORDER BY b.acquisition_date, b.imported_at, v.created_at, v.id
+LIMIT $2 FOR UPDATE OF v SKIP LOCKED
+`
+
+type LockVouchersToSellParams struct {
+	ProductID string `json:"productId"`
+	Limit     int32  `json:"limit"`
+}
+
+// The oldest stock goes first. Vouchers that another transaction is taking are
+// left out, so buyers do not wait for each other.
+func (q *Queries) LockVouchersToSell(ctx context.Context, arg LockVouchersToSellParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, lockVouchersToSell, arg.ProductID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const productExists = `-- name: ProductExists :one
 SELECT EXISTS (SELECT FROM product WHERE id = $1)
 `
@@ -307,4 +478,118 @@ WHERE b.id = $1
 func (q *Queries) RecordImport(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, recordImport, id)
 	return err
+}
+
+const releaseReservation = `-- name: ReleaseReservation :exec
+WITH released AS (
+  UPDATE inventory_reservation SET state = 'RELEASED', version = version + 1, updated_at = now()
+  WHERE payment_attempt_id = $1 AND state = 'ACTIVE'
+  RETURNING id
+), freed AS (
+  UPDATE voucher v SET availability = 'AVAILABLE', version = v.version + 1, updated_at = now()
+  FROM released r JOIN inventory_reservation_item i ON i.reservation_id = r.id
+  WHERE v.id = i.voucher_id AND v.availability = 'RESERVED'
+  RETURNING v.id, r.id AS reservation_id
+)
+INSERT INTO inventory_event (voucher_id, event_type, previous_availability,
+  resulting_availability, source_type, source_id, safe_metadata)
+SELECT id, $2, 'RESERVED', 'AVAILABLE', $3,
+  $1::uuid::text, jsonb_build_object('reservationId', reservation_id)
+FROM freed
+`
+
+type ReleaseReservationParams struct {
+	PaymentAttemptID string `json:"paymentAttemptId"`
+	EventType        string `json:"eventType"`
+	SourceType       string `json:"sourceType"`
+}
+
+// Does nothing when the payment attempt holds no vouchers any more.
+func (q *Queries) ReleaseReservation(ctx context.Context, arg ReleaseReservationParams) error {
+	_, err := q.db.Exec(ctx, releaseReservation, arg.PaymentAttemptID, arg.EventType, arg.SourceType)
+	return err
+}
+
+const reserveVouchers = `-- name: ReserveVouchers :exec
+WITH reserved AS (
+  UPDATE voucher SET availability = 'RESERVED', version = version + 1, updated_at = now()
+  WHERE id = ANY($1::uuid[]) AND availability = 'AVAILABLE'
+  RETURNING id
+), item AS (
+  INSERT INTO inventory_reservation_item (reservation_id, voucher_id)
+  SELECT $2, id FROM reserved ORDER BY id
+)
+INSERT INTO inventory_event (voucher_id, event_type, previous_availability,
+  resulting_availability, source_type, source_id, safe_metadata)
+SELECT id, 'VOUCHER_RESERVED', 'AVAILABLE', 'RESERVED', 'PAYMENT_ATTEMPT',
+  $3::uuid::text,
+  jsonb_build_object('orderId', $4::uuid,
+    'reservationId', $2::uuid)
+FROM reserved
+`
+
+type ReserveVouchersParams struct {
+	VoucherIds       []string `json:"voucherIds"`
+	ReservationID    string   `json:"reservationId"`
+	PaymentAttemptID string   `json:"paymentAttemptId"`
+	OrderID          string   `json:"orderId"`
+}
+
+func (q *Queries) ReserveVouchers(ctx context.Context, arg ReserveVouchersParams) error {
+	_, err := q.db.Exec(ctx, reserveVouchers,
+		arg.VoucherIds,
+		arg.ReservationID,
+		arg.PaymentAttemptID,
+		arg.OrderID,
+	)
+	return err
+}
+
+const sellVouchers = `-- name: SellVouchers :execrows
+WITH pair AS (
+  SELECT item.id AS item_id, chosen.voucher_id
+  FROM unnest($1::uuid[]) WITH ORDINALITY AS chosen (voucher_id, place)
+  JOIN order_item item ON item.order_id = $2 AND item.position = chosen.place
+), before AS (
+  SELECT v.id, v.availability FROM voucher v JOIN pair ON pair.voucher_id = v.id
+), sold AS (
+  UPDATE voucher v SET availability = 'SOLD', version = v.version + 1, updated_at = now()
+  FROM pair WHERE v.id = pair.voucher_id AND v.availability IN ('AVAILABLE', 'RESERVED')
+  RETURNING v.id, pair.item_id
+), allocated AS (
+  INSERT INTO voucher_allocation (order_item_id, voucher_id)
+  SELECT item_id, id FROM sold
+)
+INSERT INTO inventory_event (voucher_id, event_type, previous_availability,
+  resulting_availability, source_type, source_id, safe_metadata)
+SELECT sold.id, $3, before.availability, 'SOLD', $4,
+  $5::uuid::text,
+  jsonb_build_object('orderId', $2::uuid,
+    'freshAllocation', $6::bool)
+FROM sold JOIN before ON before.id = sold.id
+`
+
+type SellVouchersParams struct {
+	VoucherIds       []string `json:"voucherIds"`
+	OrderID          string   `json:"orderId"`
+	EventType        string   `json:"eventType"`
+	SourceType       string   `json:"sourceType"`
+	PaymentAttemptID string   `json:"paymentAttemptId"`
+	IsFresh          bool     `json:"isFresh"`
+}
+
+// Gives each item of the order one voucher.
+func (q *Queries) SellVouchers(ctx context.Context, arg SellVouchersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, sellVouchers,
+		arg.VoucherIds,
+		arg.OrderID,
+		arg.EventType,
+		arg.SourceType,
+		arg.PaymentAttemptID,
+		arg.IsFresh,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

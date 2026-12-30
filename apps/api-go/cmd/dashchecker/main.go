@@ -31,13 +31,14 @@ const usage = `Usage: dashchecker <command>
   migrate                 bring the database schema up to date
   seed                    create the products
   bootstrap-admin <name>  invite the first administrator
+  job <name>              run one background job now, such as outbox-repair
   healthcheck             ask the running API whether it is alive
 `
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	arguments := map[string]int{"bootstrap-admin": 1}
+	arguments := map[string]int{"bootstrap-admin": 1, "job": 1}
 	if len(os.Args) < 2 || len(os.Args) != 2+arguments[os.Args[1]] {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -71,6 +72,8 @@ func run(ctx context.Context, command string, arguments []string) error {
 		})
 	case "bootstrap-admin":
 		return bootstrap(ctx, arguments[0])
+	case "job":
+		return runJob(ctx, arguments[0])
 	case "healthcheck":
 		return healthcheck(ctx)
 	default:

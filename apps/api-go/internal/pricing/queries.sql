@@ -134,3 +134,13 @@ UPDATE agent_product_price
 SET retail_price_minor = $2, version = version + 1, updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- name: CurrentPolicyID :one
+SELECT id FROM product_pricing_policy
+WHERE product_id = $1 AND effective_from <= statement_timestamp()
+  AND (effective_to IS NULL OR effective_to > statement_timestamp());
+
+-- name: IsOverrideInForce :one
+SELECT EXISTS (SELECT FROM agent_pricing_override
+  WHERE id = $1 AND effective_from <= statement_timestamp()
+    AND (effective_to IS NULL OR effective_to > statement_timestamp()));

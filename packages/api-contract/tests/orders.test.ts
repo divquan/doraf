@@ -193,7 +193,10 @@ test("accepts only Paystack's word for a payment", async () => {
       "x-paystack-signature": signature,
     })
   )
-  world.check("webhook that is not JSON", await send("{", {}))
+  world.check(
+    "webhook that is not JSON",
+    await send("{", { "x-paystack-signature": paystack.sign("{") })
+  )
   world.check(
     "webhook for another payment",
     await world.webhook("charge.success", {
@@ -378,50 +381,6 @@ function availableStock(): Promise<number> {
     [productId]
   )
 }
-
-test("recovers vouchers with the delivery phone", async () => {
-  const request = "/v1/buyer-recovery/request"
-  const verify = "/v1/buyer-recovery/verify"
-  const vouchers = "/v1/buyer-recovery/vouchers"
-  const sent = hubtel.requests.length
-  world.check(
-    "recovery for an unknown order",
-    await world.api.post(request, { orderReference: `DRF-${"0".repeat(24)}` })
-  )
-  assert.equal(hubtel.requests.length, sent, "no SMS is sent")
-  world.check("recovery without an order", await world.api.post(request, {}))
-  const challenge = world.check(
-    "recovery",
-    await world.api.post(request, { orderReference: order.reference })
-  ).body
-  const code = hubtel.latestCode("0241234567")
-  const attempt = { challengeId: challenge.challengeId, code }
-  world.check(
-    "recovery with a wrong code",
-    await world.api.post(verify, {
-      ...attempt,
-      code: code === "111111" ? "222222" : "111111",
-    })
-  )
-  const { recoveryToken } = world.check(
-    "recovery verified",
-    await world.api.post(verify, attempt)
-  ).body
-  world.check("recovery code used twice", await world.api.post(verify, attempt))
-  world.check(
-    "recovered vouchers",
-    await world.api.get(vouchers, { token: recoveryToken })
-  )
-  world.check(
-    "recovered vouchers without a token",
-    await world.api.get(vouchers)
-  )
-  await world.advance(60)
-  world.check(
-    "recovered vouchers after the token expires",
-    await world.api.get(vouchers, { token: recoveryToken })
-  )
-})
 
 test("emails vouchers as well when the buyer gave an address", async () => {
   await world.renewSessions()

@@ -165,10 +165,11 @@ export class FakePaystack extends FakeProvider {
   /** The body and signature Paystack would send for this event. */
   webhook(event: string, data: object): { body: string; signature: string } {
     const body = JSON.stringify({ event, data })
-    const signature = createHmac("sha512", PAYSTACK_SECRET_KEY)
-      .update(body)
-      .digest("hex")
-    return { body, signature }
+    return { body, signature: this.sign(body) }
+  }
+
+  sign(body: string): string {
+    return createHmac("sha512", PAYSTACK_SECRET_KEY).update(body).digest("hex")
   }
 
   protected reply({ method, path, body }: ProviderRequest): Reply {

@@ -8,11 +8,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json/v2"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/divquan/doraf/apps/api-go/internal/operations/operationsdb"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/db"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
 )
 
@@ -50,8 +53,16 @@ func Audit(ctx context.Context, tx pgx.Tx, actor Actor, event AuditEvent) error 
 	})
 }
 
+// FindAudit returns who did something, and the ID of the request they made.
+func FindAudit(ctx context.Context, tx pgx.Tx, action, entityID string) (Actor, string, error) {
+	found, err := operationsdb.New(tx).FindAuditEvent(ctx, operationsdb.FindAuditEventParams{
+		Action: action, EntityID: entityID,
+	})
+	return Actor{found.ActorInternalUserID, found.ActorRole, found.AuthenticationStrength}, found.RequestID, err
+}
+
 type OutboxEvent struct {
-	Type          string
+	Type          string // one of EventTypes
 	AggregateType string
 	AggregateID   string
 	Version       int32
@@ -59,13 +70,18 @@ type OutboxEvent struct {
 	AvailableAt   *time.Time
 }
 
-// Enqueue saves work to do after the transaction commits.
-func Enqueue(ctx context.Context, tx pgx.Tx, event OutboxEvent) error {
+// Enqueue saves work for a Worker to do after the transaction, which must come
+// from db.InTx, commits. The same event for the same version is saved once.
+func Enqueue(ctx context.Context, q db.Querier, event OutboxEvent) error {
+	if !slices.Contains(EventTypes, event.Type) {
+		return fmt.Errorf("unknown event type %q", event.Type)
+	}
 	payload, err := encode(event.Payload)
 	if err != nil {
 		return err
 	}
-	return operationsdb.New(tx).InsertOutboxEvent(ctx, operationsdb.InsertOutboxEventParams{
+	db.AfterCommit(q, wakeWorkers)
+	return operationsdb.New(q).InsertOutboxEvent(ctx, operationsdb.InsertOutboxEventParams{
 		EventType:        event.Type,
 		AggregateType:    event.AggregateType,
 		AggregateID:      event.AggregateID,
@@ -123,7 +139,7 @@ func Once(ctx context.Context, tx pgx.Tx, request Request) (madeEarlier string, 
 }
 
 // Done records what a claimed request made.
-func Done(ctx context.Context, tx pgx.Tx, request Request, made string) error {
+func Done(ctx context.Context, tx db.Querier, request Request, made string) error {
 	return operationsdb.New(tx).RecordOutcome(ctx, operationsdb.RecordOutcomeParams{
 		Scope: request.Scope, Key: request.Key, OutcomeReference: made,
 	})

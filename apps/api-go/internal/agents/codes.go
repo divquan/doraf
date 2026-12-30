@@ -39,12 +39,12 @@ type codeSent struct {
 }
 
 // allowCode runs before anything depends on whether an account exists.
-func (s *Service) allowCode(to phone) error {
+func (s *Service) allowCode(to storedPhone) error {
 	return s.codes.Allow("code", string(to.fingerprint), codesPerPhone)
 }
 
 // phoneFrom reads the number to send a code to, and the agent who has it.
-func (s *Service) phoneFrom(r *http.Request) (to phone, agentID *string, err error) {
+func (s *Service) phoneFrom(r *http.Request) (to storedPhone, agentID *string, err error) {
 	value, err := httpx.Body(r, readPhone)
 	if err != nil {
 		return to, nil, err
@@ -95,7 +95,7 @@ func (s *Service) startWithdrawal(w http.ResponseWriter, r *http.Request, agent 
 	if err != nil {
 		return fmt.Errorf("decrypt the phone number of agent %s: %w", agent.ID, err)
 	}
-	to := phone{number, row.PhoneCiphertext, row.PhoneFingerprint, row.PhoneMask, row.EncryptionKeyID, row.FormatVersion}
+	to := storedPhone{number, row.PhoneCiphertext, row.PhoneFingerprint, row.PhoneMask, row.EncryptionKeyID, row.FormatVersion}
 	if err := s.allowCode(to); err != nil {
 		return err
 	}
@@ -103,7 +103,7 @@ func (s *Service) startWithdrawal(w http.ResponseWriter, r *http.Request, agent 
 }
 
 // sendCode replaces any earlier code for the same purpose.
-func (s *Service) sendCode(w http.ResponseWriter, r *http.Request, purpose string, to phone, agentID *string) error {
+func (s *Service) sendCode(w http.ResponseWriter, r *http.Request, purpose string, to storedPhone, agentID *string) error {
 	if s.sms == nil && s.config.Production {
 		return httpx.Unavailable("SMS delivery is not configured", nil)
 	}
@@ -139,7 +139,7 @@ func (s *Service) sendCode(w http.ResponseWriter, r *http.Request, purpose strin
 	}
 	text := fmt.Sprintf("Your Dashchecker verification code is %s. It expires in %d minutes. Do not share this code.",
 		code, int(s.config.Agents.OTPTTL.Minutes()))
-	if err := s.sms.Send(ctx, to.number, text); err != nil {
+	if _, err := s.sms.Send(ctx, to.number, text, ""); err != nil {
 		return httpx.Unavailable("The verification code could not be sent. Try again.", err)
 	}
 	return httpx.JSON(w, http.StatusCreated, sent)

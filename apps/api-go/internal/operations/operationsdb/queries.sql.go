@@ -36,6 +36,116 @@ func (q *Queries) ClaimIdempotencyKey(ctx context.Context, arg ClaimIdempotencyK
 	return result.RowsAffected(), nil
 }
 
+const claimOutboxEvent = `-- name: ClaimOutboxEvent :one
+UPDATE outbox_event SET state = 'CLAIMED', attempt_count = attempt_count + 1,
+  claimed_at = now(), claim_token = gen_random_uuid(),
+  lease_until = now() + make_interval(secs => $1::float8)
+WHERE id = (
+  SELECT due.id FROM outbox_event due
+  WHERE due.state = 'PENDING' AND due.available_at <= now()
+    OR due.state = 'CLAIMED' AND due.lease_until <= now()
+  ORDER BY due.available_at, due.created_at
+  LIMIT 1 FOR UPDATE SKIP LOCKED
+)
+RETURNING id, event_type, aggregate_type, aggregate_id, payload, attempt_count,
+  claim_token::uuid AS claim_token
+`
+
+type ClaimOutboxEventRow struct {
+	ID            string `json:"id"`
+	EventType     string `json:"eventType"`
+	AggregateType string `json:"aggregateType"`
+	AggregateID   string `json:"aggregateId"`
+	Payload       []byte `json:"payload"`
+	AttemptCount  int32  `json:"attemptCount"`
+	ClaimToken    string `json:"claimToken"`
+}
+
+// Takes the event that has waited longest, or one whose worker died.
+func (q *Queries) ClaimOutboxEvent(ctx context.Context, leaseSeconds float64) (ClaimOutboxEventRow, error) {
+	row := q.db.QueryRow(ctx, claimOutboxEvent, leaseSeconds)
+	var i ClaimOutboxEventRow
+	err := row.Scan(
+		&i.ID,
+		&i.EventType,
+		&i.AggregateType,
+		&i.AggregateID,
+		&i.Payload,
+		&i.AttemptCount,
+		&i.ClaimToken,
+	)
+	return i, err
+}
+
+const failOutboxEvent = `-- name: FailOutboxEvent :execrows
+UPDATE outbox_event SET state = 'FAILED', last_error = $2,
+  claimed_at = NULL, claim_token = NULL, lease_until = NULL
+WHERE id = $1 AND claim_token = $3::uuid
+`
+
+type FailOutboxEventParams struct {
+	ID         string  `json:"id"`
+	LastError  *string `json:"lastError"`
+	ClaimToken string  `json:"claimToken"`
+}
+
+func (q *Queries) FailOutboxEvent(ctx context.Context, arg FailOutboxEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, failOutboxEvent, arg.ID, arg.LastError, arg.ClaimToken)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const findAuditEvent = `-- name: FindAuditEvent :one
+SELECT actor_internal_user_id, actor_role, authentication_strength, request_id
+FROM audit_event WHERE action = $1 AND entity_id = $2
+ORDER BY created_at LIMIT 1
+`
+
+type FindAuditEventParams struct {
+	Action   string `json:"action"`
+	EntityID string `json:"entityId"`
+}
+
+type FindAuditEventRow struct {
+	ActorInternalUserID    string `json:"actorInternalUserId"`
+	ActorRole              string `json:"actorRole"`
+	AuthenticationStrength string `json:"authenticationStrength"`
+	RequestID              string `json:"requestId"`
+}
+
+func (q *Queries) FindAuditEvent(ctx context.Context, arg FindAuditEventParams) (FindAuditEventRow, error) {
+	row := q.db.QueryRow(ctx, findAuditEvent, arg.Action, arg.EntityID)
+	var i FindAuditEventRow
+	err := row.Scan(
+		&i.ActorInternalUserID,
+		&i.ActorRole,
+		&i.AuthenticationStrength,
+		&i.RequestID,
+	)
+	return i, err
+}
+
+const finishOutboxEvent = `-- name: FinishOutboxEvent :execrows
+UPDATE outbox_event SET state = 'DISPATCHED', dispatched_at = now(), last_error = NULL,
+  claimed_at = NULL, claim_token = NULL, lease_until = NULL
+WHERE id = $1 AND claim_token = $2::uuid
+`
+
+type FinishOutboxEventParams struct {
+	ID         string `json:"id"`
+	ClaimToken string `json:"claimToken"`
+}
+
+func (q *Queries) FinishOutboxEvent(ctx context.Context, arg FinishOutboxEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishOutboxEvent, arg.ID, arg.ClaimToken)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getIdempotencyRecord = `-- name: GetIdempotencyRecord :one
 SELECT operation, request_fingerprint, outcome_reference
 FROM idempotency_record
@@ -97,6 +207,7 @@ const insertOutboxEvent = `-- name: InsertOutboxEvent :exec
 INSERT INTO outbox_event (event_type, aggregate_type, aggregate_id,
   aggregate_version, payload, available_at)
 VALUES ($1, $2, $3, $4, $5, COALESCE($6::timestamptz, now()))
+ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_type) DO NOTHING
 `
 
 type InsertOutboxEventParams struct {
@@ -134,4 +245,44 @@ type RecordOutcomeParams struct {
 func (q *Queries) RecordOutcome(ctx context.Context, arg RecordOutcomeParams) error {
 	_, err := q.db.Exec(ctx, recordOutcome, arg.Scope, arg.Key, arg.OutcomeReference)
 	return err
+}
+
+const repeatOutboxEvent = `-- name: RepeatOutboxEvent :execrows
+UPDATE outbox_event SET state = 'PENDING', last_error = $2,
+  available_at = now() + make_interval(secs => $3::float8),
+  claimed_at = NULL, claim_token = NULL, lease_until = NULL
+WHERE id = $1 AND claim_token = $4::uuid
+`
+
+type RepeatOutboxEventParams struct {
+	ID           string  `json:"id"`
+	LastError    *string `json:"lastError"`
+	DelaySeconds float64 `json:"delaySeconds"`
+	ClaimToken   string  `json:"claimToken"`
+}
+
+func (q *Queries) RepeatOutboxEvent(ctx context.Context, arg RepeatOutboxEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, repeatOutboxEvent,
+		arg.ID,
+		arg.LastError,
+		arg.DelaySeconds,
+		arg.ClaimToken,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const secondsUntilNextEvent = `-- name: SecondsUntilNextEvent :one
+SELECT COALESCE(EXTRACT(EPOCH FROM
+  min(CASE state WHEN 'CLAIMED' THEN lease_until ELSE available_at END) - now()), 86400)::float8
+FROM outbox_event WHERE state IN ('PENDING', 'CLAIMED')
+`
+
+func (q *Queries) SecondsUntilNextEvent(ctx context.Context) (float64, error) {
+	row := q.db.QueryRow(ctx, secondsUntilNextEvent)
+	var column_1 float64
+	err := row.Scan(&column_1)
+	return column_1, err
 }

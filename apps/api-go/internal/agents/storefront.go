@@ -16,6 +16,7 @@ import (
 	"github.com/divquan/doraf/apps/api-go/internal/identity"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/db"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/phone"
 )
 
 // reservedSlugs could be mistaken for Dashchecker itself.
@@ -108,7 +109,7 @@ var (
 func isSlug(value string) bool { return len(value) >= 3 && slugPattern.MatchString(value) }
 
 func isWhatsappNumber(value string) bool {
-	count := len(notDigits.ReplaceAllString(value, ""))
+	count := len(phone.Digits(value))
 	return whatsappPattern.MatchString(value) && count >= 9 && count <= 15
 }
 

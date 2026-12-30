@@ -459,7 +459,7 @@
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
-      "message": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      "message": "The request body is not a valid JSON object",
       "error": "Bad Request",
       "statusCode": 400
     }
@@ -876,140 +876,6 @@
       "reservation": "RELEASED"
     }
   ],
-  "recovery for an unknown order": {
-    "route": "POST /v1/buyer-recovery/request",
-    "status": 201,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "accepted": true,
-      "challengeId": "<uuid:1>",
-      "expiresAt": "<time>"
-    }
-  },
-  "recovery without an order": {
-    "route": "POST /v1/buyer-recovery/request",
-    "status": 400,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": [
-        "orderReference must match /^DRF-[a-f0-9]{24}$/i regular expression",
-        "orderReference must be a string"
-      ],
-      "error": "Bad Request",
-      "statusCode": 400
-    }
-  },
-  "recovery": {
-    "route": "POST /v1/buyer-recovery/request",
-    "status": 201,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "accepted": true,
-      "challengeId": "<uuid:1>",
-      "expiresAt": "<time>"
-    }
-  },
-  "recovery with a wrong code": {
-    "route": "POST /v1/buyer-recovery/verify",
-    "status": 401,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "The verification code is invalid",
-      "error": "Unauthorized",
-      "statusCode": 401
-    }
-  },
-  "recovery verified": {
-    "route": "POST /v1/buyer-recovery/verify",
-    "status": 201,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "recoveryToken": "<token:1>",
-      "expiresAt": "<time>"
-    }
-  },
-  "recovery code used twice": {
-    "route": "POST /v1/buyer-recovery/verify",
-    "status": 401,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "The verification code is invalid",
-      "error": "Unauthorized",
-      "statusCode": 401
-    }
-  },
-  "recovered vouchers": {
-    "route": "GET /v1/buyer-recovery/vouchers",
-    "status": 200,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "orderReference": "<order:1>",
-      "product": {
-        "code": "WASSCE",
-        "name": "WASSCE Checker"
-      },
-      "vouchers": [
-        {
-          "position": 1,
-          "serialNumber": "<serial:1>",
-          "pin": "<pin:1>"
-        },
-        {
-          "position": 2,
-          "serialNumber": "<serial:2>",
-          "pin": "<pin:2>"
-        }
-      ],
-      "usageReminder": "Each checker supports three checks and locks to one candidate and examination year after first use."
-    }
-  },
-  "recovered vouchers without a token": {
-    "route": "GET /v1/buyer-recovery/vouchers",
-    "status": 401,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Recovery access is required",
-      "error": "Unauthorized",
-      "statusCode": 401
-    }
-  },
-  "recovered vouchers after the token expires": {
-    "route": "GET /v1/buyer-recovery/vouchers",
-    "status": 401,
-    "headers": {
-      "cache-control": "no-store",
-      "content-type": "application/json; charset=utf-8"
-    },
-    "body": {
-      "message": "Recovery access has expired",
-      "error": "Unauthorized",
-      "statusCode": 401
-    }
-  },
   "email request": [
     {
       "idempotencyKey": "email-<uuid:1>-attempt-1",

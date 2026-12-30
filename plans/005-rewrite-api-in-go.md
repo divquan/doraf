@@ -2,7 +2,7 @@
 
 ## Status
 
-- **State**: Phases 0 to 4 done (2026-12-29). Phase 5 is next.
+- **State**: Phases 0 to 5 done (2026-12-30). Phase 6 is next.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -119,8 +119,8 @@ problem 6, each has an expected-failure test in
 15. **Large voucher batches are refused.** The request limit is 100 KB, about
     2,000 vouchers.
 
-The Go service fixes 3, 8, 12, 13, 14, and 15 so far, and 2 and 10 for the routes it
-has.
+The Go service fixes 1 to 5, 8, 10, and 12 to 15 so far, and the delivery half
+of 7. Problems 2 and 10 remain for the recovery routes, which come in Phase 6.
 
 One smaller thing to settle in Phase 6. The suite records today's behavior:
 
@@ -360,6 +360,53 @@ came close to the container's 64 MB.
 - duplicate and out-of-order webhooks have one effect;
 - killing the process at each step loses no paid order or message.
 
+**Passed on 2026-12-30.** The tests are in `cmd/dashchecker/sales_test.go` and
+`crash_test.go`, next to the contract files `orders`, `load`, and
+`scheduled-prices`.
+
+- **Crowds**: 20 buyers at once all succeed, also when the stock is exactly 20.
+  Ten buyers after the last voucher give one sale and nine clear refusals.
+- **Webhooks**: success, failure, and unknown events in random order, repeated,
+  and together leave one sale and one wallet credit. Two payments for one order
+  at the same moment give one sale and one refund request.
+- **Crashes**: a test kills the real process at each of about 100 database
+  messages from checkout to delivered vouchers, once before the message arrives
+  and once after. All 200 purchases finished with one sale, one credit, and
+  every voucher sent.
+- **Both APIs**: each finishes orders that the other started, and both show the
+  same vouchers for them.
+- **Browser**: a purchase through the real storefront shows the PIN and sends the
+  SMS. Paystack and Hubtel were stand-ins; the sandbox run is in Phase 7.
+
+The image is 15.4 MB (6.3 MB compressed), with 17 MB of idle memory and 22 MB at
+peak. The checkout transaction takes six round trips, and the whole request nine.
+
+These things differ from the NestJS API on purpose:
+
+- **Vouchers another buyer may give back**: checkout tries again for a moment
+  instead of reporting that nothing is left.
+- **Abandoned starts**: a payment that never opened at Paystack gives its
+  vouchers back as soon as another buyer needs them.
+- **Late payments**: if an earlier payment succeeds after a retry, the order uses
+  the vouchers held for the retry.
+- **Wrong amounts**: a payment with another amount or currency sells nothing,
+  raises one alert, and is checked again every hour.
+- **Fewer events**: `PAYMENT_INITIALIZATION_REQUESTED` and
+  `RESERVATION_EXPIRY_DUE` are no longer written, because the payment records
+  say what is due.
+- **Resent messages**: if the process dies after a provider accepted a message
+  but before that is saved, the buyer gets the same message twice. The other
+  choice is that some buyers get none. A provider's unclear answer is still never
+  followed by a resend; it raises an alert.
+
+Alerts go to the error log. They also go to one owner by email once
+`ALERT_EMAIL` and `LOOPS_ALERT_TRANSACTIONAL_ID` are set, at most one email per
+kind of problem every 15 minutes.
+
+Moved to Phase 6 with their routes: voucher recovery by phone and its rate
+limits. Refund requests are recorded and raise an alert, but nobody can approve
+them in this service before then.
+
 ### Phase 6: Wallet, withdrawals, refunds, recovery, reporting
 
 **Gate**: concurrent withdrawals cannot overspend, the full contract suite
@@ -390,4 +437,4 @@ Defaults apply unless the product owner says otherwise.
 | Who handles HTTPS? | The Go binary, which avoids a second container. Use a reverse proxy instead if other sites share the server. | Phase 2 |
 | Where do the web apps run? | Unchanged. Only their API address and forwarded-IP header change. | Phase 3 |
 | Does any NestJS database hold real data to keep? | Plan for one: `migrate` takes it over. If not, start empty. | Phase 7 |
-| Who receives failure alerts, and how? | Email to one owner. | Phase 5 |
+| Who receives failure alerts, and how? | Email to one owner. Built in Phase 5; needs the address and an email template in Loops. Until then alerts are only in the logs. | Phase 7 |

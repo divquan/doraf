@@ -518,5 +518,6 @@ if there is no answer:
    region. Needed before Plan 005 Phase 2.
 2. Who handles HTTPS? Default: the Go binary. Needed before Phase 2.
 3. Where do the web applications run? Default: unchanged. Needed before Phase 3.
-4. Who receives failure alerts, and how? Default: email to one owner. Needed
-   before Phase 5.
+4. Who receives failure alerts, and how? Default: email to one owner, which is
+   built but needs an address and a template. Until then, only the logs. Needed
+   before Phase 7.

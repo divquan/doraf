@@ -61,7 +61,9 @@ export const go: Target = {
     return {
       url,
       outboxTask: null,
-      runJob: () => Promise.reject(new Error("Plan 005 adds jobs in Phase 5")),
+      async runJob(name) {
+        await run(binary, ["job", name], { env })
+      },
       async bootstrapAdministrator(displayName) {
         const { stdout } = await run(binary, ["bootstrap-admin", displayName], {
           env,

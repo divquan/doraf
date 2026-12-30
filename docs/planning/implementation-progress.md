@@ -85,7 +85,9 @@ endpoints fail; see the problem list in
 later phases build on, and Phase 3 added sign-in, agent onboarding,
 storefront details, pricing, and order lists. The product owner
 confirmed passkeys on a real device. Phase 4 added voucher stock: each API
-decrypts what the other encrypted. Plan 004 provisioning is on hold.
+decrypts what the other encrypted. Phase 5 added checkout, payments, background
+work, and delivery: tests kill the service at every step of a purchase and lose
+nothing. Plan 004 provisioning is on hold.
 
 ## Capability status
 

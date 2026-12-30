@@ -10,6 +10,105 @@ import (
 	"time"
 )
 
+const abandonUnstartedAttempts = `-- name: AbandonUnstartedAttempts :many
+UPDATE payment_attempt SET state = 'ABANDONED', next_reconciliation_at = NULL,
+  version = version + 1, updated_at = now()
+WHERE id IN (
+  SELECT a.id FROM payment_attempt a
+  JOIN inventory_reservation r ON r.payment_attempt_id = a.id
+  WHERE r.product_id = $1 AND r.state = 'ACTIVE' AND r.expires_at <= now()
+    AND a.state = 'CREATED' AND COALESCE(a.next_reconciliation_at, a.created_at) <= now()
+  FOR UPDATE OF a SKIP LOCKED
+)
+RETURNING id
+`
+
+// Payments that never opened, whose time is up, still hold vouchers.
+func (q *Queries) AbandonUnstartedAttempts(ctx context.Context, productID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, abandonUnstartedAttempts, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const claimAttemptToStart = `-- name: ClaimAttemptToStart :one
+UPDATE payment_attempt SET state = 'CREATED', provider_status = 'INITIALIZING',
+  next_reconciliation_at = now() + make_interval(secs => $1::float8),
+  version = version + 1, updated_at = now()
+WHERE id = (
+  SELECT a.id FROM payment_attempt a
+  WHERE (a.state = 'CREATED'
+      OR a.state = 'RECONCILING' AND a.provider_status = 'INITIATION_UNCONFIRMED')
+    AND COALESCE(a.next_reconciliation_at, a.created_at + interval '15 seconds') <= now()
+  ORDER BY a.created_at LIMIT 1 FOR UPDATE SKIP LOCKED
+)
+RETURNING provider_reference, synthetic_email_ciphertext, expected_amount_minor, currency
+`
+
+type ClaimAttemptToStartRow struct {
+	ProviderReference        string `json:"providerReference"`
+	SyntheticEmailCiphertext []byte `json:"syntheticEmailCiphertext"`
+	ExpectedAmountMinor      int64  `json:"expectedAmountMinor"`
+	Currency                 string `json:"currency"`
+}
+
+// One whose first try died, or that Paystack did not confirm. It keeps its
+// reference, so Paystack cannot charge twice.
+func (q *Queries) ClaimAttemptToStart(ctx context.Context, leaseSeconds float64) (ClaimAttemptToStartRow, error) {
+	row := q.db.QueryRow(ctx, claimAttemptToStart, leaseSeconds)
+	var i ClaimAttemptToStartRow
+	err := row.Scan(
+		&i.ProviderReference,
+		&i.SyntheticEmailCiphertext,
+		&i.ExpectedAmountMinor,
+		&i.Currency,
+	)
+	return i, err
+}
+
+const claimAttemptToVerify = `-- name: ClaimAttemptToVerify :one
+UPDATE payment_attempt SET state = 'VERIFYING',
+  next_reconciliation_at = now() + make_interval(secs => $1::float8),
+  version = version + 1, updated_at = now()
+WHERE id = (
+  SELECT a.id FROM payment_attempt a
+  WHERE a.state IN ('PENDING_AUTHORIZATION', 'VERIFYING', 'RECONCILING')
+    AND a.provider_status IS DISTINCT FROM 'INITIATION_UNCONFIRMED'
+    AND a.next_reconciliation_at <= now()
+  ORDER BY a.next_reconciliation_at LIMIT 1 FOR UPDATE SKIP LOCKED
+)
+RETURNING provider_reference
+`
+
+func (q *Queries) ClaimAttemptToVerify(ctx context.Context, leaseSeconds float64) (string, error) {
+	row := q.db.QueryRow(ctx, claimAttemptToVerify, leaseSeconds)
+	var provider_reference string
+	err := row.Scan(&provider_reference)
+	return provider_reference, err
+}
+
+const completeItems = `-- name: CompleteItems :exec
+UPDATE order_item SET fulfillment_state = 'COMPLETE', updated_at = now() WHERE order_id = $1
+`
+
+func (q *Queries) CompleteItems(ctx context.Context, orderID string) error {
+	_, err := q.db.Exec(ctx, completeItems, orderID)
+	return err
+}
+
 const countOrders = `-- name: CountOrders :one
 SELECT count(*) FROM "order"
 WHERE $1::uuid IS NULL OR agent_id = $1
@@ -22,6 +121,324 @@ func (q *Queries) CountOrders(ctx context.Context, agentID *string) (int64, erro
 	return count, err
 }
 
+const createAttempt = `-- name: CreateAttempt :exec
+INSERT INTO payment_attempt (id, order_id, attempt_number, provider_reference,
+  synthetic_email_ciphertext, synthetic_email_mask, expected_amount_minor, provider_status,
+  authorization_expires_at, next_reconciliation_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, 'INITIALIZING',
+  now() + make_interval(secs => $8::float8),
+  now() + make_interval(secs => $9::float8), now())
+`
+
+type CreateAttemptParams struct {
+	ID                       string  `json:"id"`
+	OrderID                  string  `json:"orderId"`
+	AttemptNumber            int32   `json:"attemptNumber"`
+	ProviderReference        string  `json:"providerReference"`
+	SyntheticEmailCiphertext []byte  `json:"syntheticEmailCiphertext"`
+	SyntheticEmailMask       string  `json:"syntheticEmailMask"`
+	ExpectedAmountMinor      int64   `json:"expectedAmountMinor"`
+	AuthorizationSeconds     float64 `json:"authorizationSeconds"`
+	LeaseSeconds             float64 `json:"leaseSeconds"`
+}
+
+// The transaction that creates an attempt also claims the right to start it.
+func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) error {
+	_, err := q.db.Exec(ctx, createAttempt,
+		arg.ID,
+		arg.OrderID,
+		arg.AttemptNumber,
+		arg.ProviderReference,
+		arg.SyntheticEmailCiphertext,
+		arg.SyntheticEmailMask,
+		arg.ExpectedAmountMinor,
+		arg.AuthorizationSeconds,
+		arg.LeaseSeconds,
+	)
+	return err
+}
+
+const createExcessRefund = `-- name: CreateExcessRefund :exec
+INSERT INTO refund (id, payment_attempt_id, order_id, amount_minor, reason, safe_metadata, updated_at)
+VALUES ($1, $2, $3, $4, 'EXCESS_PAYMENT', $5, now())
+`
+
+type CreateExcessRefundParams struct {
+	ID               string `json:"id"`
+	PaymentAttemptID string `json:"paymentAttemptId"`
+	OrderID          string `json:"orderId"`
+	AmountMinor      int64  `json:"amountMinor"`
+	SafeMetadata     []byte `json:"safeMetadata"`
+}
+
+func (q *Queries) CreateExcessRefund(ctx context.Context, arg CreateExcessRefundParams) error {
+	_, err := q.db.Exec(ctx, createExcessRefund,
+		arg.ID,
+		arg.PaymentAttemptID,
+		arg.OrderID,
+		arg.AmountMinor,
+		arg.SafeMetadata,
+	)
+	return err
+}
+
+const createItems = `-- name: CreateItems :exec
+INSERT INTO order_item (order_id, position, product_id, base_unit_price_minor,
+  retail_unit_price_minor, agent_profit_unit_minor, updated_at)
+SELECT $1, position, $2, $3,
+  $4, $4::bigint - $3::bigint,
+  now()
+FROM generate_series(1, $5::int) AS position
+`
+
+type CreateItemsParams struct {
+	OrderID          string `json:"orderId"`
+	ProductID        string `json:"productId"`
+	BasePriceMinor   int64  `json:"basePriceMinor"`
+	RetailPriceMinor int64  `json:"retailPriceMinor"`
+	Quantity         int32  `json:"quantity"`
+}
+
+func (q *Queries) CreateItems(ctx context.Context, arg CreateItemsParams) error {
+	_, err := q.db.Exec(ctx, createItems,
+		arg.OrderID,
+		arg.ProductID,
+		arg.BasePriceMinor,
+		arg.RetailPriceMinor,
+		arg.Quantity,
+	)
+	return err
+}
+
+const createOrder = `-- name: CreateOrder :exec
+INSERT INTO "order" (id, public_reference, tenant_id, agent_id, channel_type,
+  channel_id_snapshot, product_id, quantity, base_total_minor, retail_total_minor,
+  agent_profit_total_minor, delivery_phone_ciphertext, delivery_phone_fingerprint,
+  delivery_phone_mask, delivery_email_ciphertext, delivery_email_fingerprint,
+  delivery_email_mask, contact_encryption_key_id, contact_format_version,
+  price_expires_at, updated_at)
+VALUES ($1, $2, $3, $4, 'WEB', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+  now() + make_interval(secs => $19::float8), now())
+`
+
+type CreateOrderParams struct {
+	ID                       string  `json:"id"`
+	PublicReference          string  `json:"publicReference"`
+	TenantID                 string  `json:"tenantId"`
+	AgentID                  string  `json:"agentId"`
+	ChannelIDSnapshot        string  `json:"channelIdSnapshot"`
+	ProductID                string  `json:"productId"`
+	Quantity                 int32   `json:"quantity"`
+	BaseTotalMinor           int64   `json:"baseTotalMinor"`
+	RetailTotalMinor         int64   `json:"retailTotalMinor"`
+	AgentProfitTotalMinor    int64   `json:"agentProfitTotalMinor"`
+	DeliveryPhoneCiphertext  []byte  `json:"deliveryPhoneCiphertext"`
+	DeliveryPhoneFingerprint []byte  `json:"deliveryPhoneFingerprint"`
+	DeliveryPhoneMask        string  `json:"deliveryPhoneMask"`
+	DeliveryEmailCiphertext  []byte  `json:"deliveryEmailCiphertext"`
+	DeliveryEmailFingerprint []byte  `json:"deliveryEmailFingerprint"`
+	DeliveryEmailMask        *string `json:"deliveryEmailMask"`
+	ContactEncryptionKeyID   string  `json:"contactEncryptionKeyId"`
+	ContactFormatVersion     int32   `json:"contactFormatVersion"`
+	PriceSeconds             float64 `json:"priceSeconds"`
+}
+
+func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) error {
+	_, err := q.db.Exec(ctx, createOrder,
+		arg.ID,
+		arg.PublicReference,
+		arg.TenantID,
+		arg.AgentID,
+		arg.ChannelIDSnapshot,
+		arg.ProductID,
+		arg.Quantity,
+		arg.BaseTotalMinor,
+		arg.RetailTotalMinor,
+		arg.AgentProfitTotalMinor,
+		arg.DeliveryPhoneCiphertext,
+		arg.DeliveryPhoneFingerprint,
+		arg.DeliveryPhoneMask,
+		arg.DeliveryEmailCiphertext,
+		arg.DeliveryEmailFingerprint,
+		arg.DeliveryEmailMask,
+		arg.ContactEncryptionKeyID,
+		arg.ContactFormatVersion,
+		arg.PriceSeconds,
+	)
+	return err
+}
+
+const findOrder = `-- name: FindOrder :one
+SELECT o.id, o.agent_id, o.public_reference, o.quantity, o.currency, o.retail_total_minor,
+  o.delivery_phone_mask, o.delivery_email_mask, o.price_expires_at,
+  o.payment_state, o.fulfillment_state, p.code AS product_code, p.name AS product_name,
+  a.provider_reference, a.state AS attempt_state, a.provider_status,
+  a.authorization_display_text, a.authorization_expires_at, a.provider_access_code,
+  ARRAY(SELECT m.channel::text || ':' || m.state::text FROM delivery_message m
+    WHERE m.order_id = o.id ORDER BY m.channel, m.id)::text[] AS deliveries
+FROM "order" o
+JOIN product p ON p.id = o.product_id
+JOIN agent shop ON shop.id = o.agent_id
+JOIN payment_attempt a ON a.order_id = o.id AND a.attempt_number =
+  (SELECT max(latest.attempt_number) FROM payment_attempt latest WHERE latest.order_id = o.id)
+WHERE o.public_reference = $1
+  AND $2::text IN (o.channel_id_snapshot, shop.web_sales_id, shop.slug)
+`
+
+type FindOrderParams struct {
+	Reference string `json:"reference"`
+	Shop      string `json:"shop"`
+}
+
+type FindOrderRow struct {
+	ID                       string    `json:"id"`
+	AgentID                  string    `json:"agentId"`
+	PublicReference          string    `json:"publicReference"`
+	Quantity                 int32     `json:"quantity"`
+	Currency                 string    `json:"currency"`
+	RetailTotalMinor         int64     `json:"retailTotalMinor"`
+	DeliveryPhoneMask        string    `json:"deliveryPhoneMask"`
+	DeliveryEmailMask        *string   `json:"deliveryEmailMask"`
+	PriceExpiresAt           time.Time `json:"priceExpiresAt"`
+	PaymentState             string    `json:"paymentState"`
+	FulfillmentState         string    `json:"fulfillmentState"`
+	ProductCode              string    `json:"productCode"`
+	ProductName              string    `json:"productName"`
+	ProviderReference        string    `json:"providerReference"`
+	AttemptState             string    `json:"attemptState"`
+	ProviderStatus           *string   `json:"providerStatus"`
+	AuthorizationDisplayText *string   `json:"authorizationDisplayText"`
+	AuthorizationExpiresAt   time.Time `json:"authorizationExpiresAt"`
+	ProviderAccessCode       *string   `json:"providerAccessCode"`
+	Deliveries               []string  `json:"deliveries"`
+}
+
+// An order with its latest payment attempt, for the shop it was made in.
+func (q *Queries) FindOrder(ctx context.Context, arg FindOrderParams) (FindOrderRow, error) {
+	row := q.db.QueryRow(ctx, findOrder, arg.Reference, arg.Shop)
+	var i FindOrderRow
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.PublicReference,
+		&i.Quantity,
+		&i.Currency,
+		&i.RetailTotalMinor,
+		&i.DeliveryPhoneMask,
+		&i.DeliveryEmailMask,
+		&i.PriceExpiresAt,
+		&i.PaymentState,
+		&i.FulfillmentState,
+		&i.ProductCode,
+		&i.ProductName,
+		&i.ProviderReference,
+		&i.AttemptState,
+		&i.ProviderStatus,
+		&i.AuthorizationDisplayText,
+		&i.AuthorizationExpiresAt,
+		&i.ProviderAccessCode,
+		&i.Deliveries,
+	)
+	return i, err
+}
+
+const findShop = `-- name: FindShop :one
+SELECT id, tenant_id, COALESCE(slug, web_sales_id)::text AS channel FROM agent
+WHERE (web_sales_id = $1 OR slug = $1) AND status = 'ACTIVE'
+ORDER BY (web_sales_id = $1) DESC
+LIMIT 1
+`
+
+type FindShopRow struct {
+	ID       string `json:"id"`
+	TenantID string `json:"tenantId"`
+	Channel  string `json:"channel"`
+}
+
+// A permanent ID wins, so nobody can take over a link by choosing it as a slug.
+func (q *Queries) FindShop(ctx context.Context, identifier string) (FindShopRow, error) {
+	row := q.db.QueryRow(ctx, findShop, identifier)
+	var i FindShopRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Channel)
+	return i, err
+}
+
+const finishWebhook = `-- name: FinishWebhook :exec
+UPDATE payment_event SET processing_state = $2, processed_at = now()
+WHERE id = $1 AND processing_state = 'RECEIVED'
+`
+
+type FinishWebhookParams struct {
+	ID              string `json:"id"`
+	ProcessingState string `json:"processingState"`
+}
+
+func (q *Queries) FinishWebhook(ctx context.Context, arg FinishWebhookParams) error {
+	_, err := q.db.Exec(ctx, finishWebhook, arg.ID, arg.ProcessingState)
+	return err
+}
+
+const getAttemptState = `-- name: GetAttemptState :one
+SELECT state FROM payment_attempt WHERE provider_reference = $1 AND order_id = $2
+`
+
+type GetAttemptStateParams struct {
+	ProviderReference string `json:"providerReference"`
+	OrderID           string `json:"orderId"`
+}
+
+func (q *Queries) GetAttemptState(ctx context.Context, arg GetAttemptStateParams) (string, error) {
+	row := q.db.QueryRow(ctx, getAttemptState, arg.ProviderReference, arg.OrderID)
+	var state string
+	err := row.Scan(&state)
+	return state, err
+}
+
+const getReference = `-- name: GetReference :one
+SELECT public_reference FROM "order" WHERE id = $1
+`
+
+func (q *Queries) GetReference(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, getReference, id)
+	var public_reference string
+	err := row.Scan(&public_reference)
+	return public_reference, err
+}
+
+const latestAttempt = `-- name: LatestAttempt :one
+SELECT id, order_id, attempt_number, provider, provider_reference, synthetic_email_ciphertext, synthetic_email_mask, expected_amount_minor, currency, state, classification, provider_transaction_id, authorization_expires_at, next_reconciliation_at, version, created_at, updated_at, authorization_display_text, initialized_at, last_verified_at, provider_status, provider_access_code FROM payment_attempt WHERE order_id = $1 ORDER BY attempt_number DESC LIMIT 1
+`
+
+func (q *Queries) LatestAttempt(ctx context.Context, orderID string) (PaymentAttempt, error) {
+	row := q.db.QueryRow(ctx, latestAttempt, orderID)
+	var i PaymentAttempt
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.AttemptNumber,
+		&i.Provider,
+		&i.ProviderReference,
+		&i.SyntheticEmailCiphertext,
+		&i.SyntheticEmailMask,
+		&i.ExpectedAmountMinor,
+		&i.Currency,
+		&i.State,
+		&i.Classification,
+		&i.ProviderTransactionID,
+		&i.AuthorizationExpiresAt,
+		&i.NextReconciliationAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AuthorizationDisplayText,
+		&i.InitializedAt,
+		&i.LastVerifiedAt,
+		&i.ProviderStatus,
+		&i.ProviderAccessCode,
+	)
+	return i, err
+}
+
 const listOrders = `-- name: ListOrders :many
 SELECT o.id, o.public_reference, p.name AS product_name, o.quantity,
   o.retail_total_minor::text AS retail_total_minor,
@@ -29,7 +446,7 @@ SELECT o.id, o.public_reference, p.name AS product_name, o.quantity,
   o.delivery_phone_mask, o.payment_state::text AS payment_state,
   o.fulfillment_state::text AS fulfillment_state, a.name AS agent_name, o.created_at,
   ARRAY(SELECT m.channel::text || ':' || m.state::text FROM delivery_message m
-    WHERE m.order_id = o.id ORDER BY m.created_at, m.id)::text[] AS deliveries
+    WHERE m.order_id = o.id ORDER BY m.channel, m.id)::text[] AS deliveries
 FROM "order" o
 JOIN product p ON p.id = o.product_id
 JOIN agent a ON a.id = o.agent_id
@@ -90,6 +507,218 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]ListO
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAttempt = `-- name: LockAttempt :one
+SELECT id, order_id, provider_reference, expected_amount_minor, currency, state,
+  provider_status, authorization_expires_at, statement_timestamp()::timestamptz AS now
+FROM payment_attempt WHERE provider_reference = $1 FOR UPDATE
+`
+
+type LockAttemptRow struct {
+	ID                     string    `json:"id"`
+	OrderID                string    `json:"orderId"`
+	ProviderReference      string    `json:"providerReference"`
+	ExpectedAmountMinor    int64     `json:"expectedAmountMinor"`
+	Currency               string    `json:"currency"`
+	State                  string    `json:"state"`
+	ProviderStatus         *string   `json:"providerStatus"`
+	AuthorizationExpiresAt time.Time `json:"authorizationExpiresAt"`
+	Now                    time.Time `json:"now"`
+}
+
+func (q *Queries) LockAttempt(ctx context.Context, providerReference string) (LockAttemptRow, error) {
+	row := q.db.QueryRow(ctx, lockAttempt, providerReference)
+	var i LockAttemptRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.ProviderReference,
+		&i.ExpectedAmountMinor,
+		&i.Currency,
+		&i.State,
+		&i.ProviderStatus,
+		&i.AuthorizationExpiresAt,
+		&i.Now,
+	)
+	return i, err
+}
+
+const lockOrder = `-- name: LockOrder :one
+SELECT id, public_reference, agent_id, product_id, quantity, payment_state, retail_total_minor,
+  agent_profit_total_minor, accepted_payment_attempt_id,
+  (price_expires_at <= statement_timestamp())::bool AS price_expired
+FROM "order" WHERE id = $1 FOR UPDATE
+`
+
+type LockOrderRow struct {
+	ID                       string  `json:"id"`
+	PublicReference          string  `json:"publicReference"`
+	AgentID                  string  `json:"agentId"`
+	ProductID                string  `json:"productId"`
+	Quantity                 int32   `json:"quantity"`
+	PaymentState             string  `json:"paymentState"`
+	RetailTotalMinor         int64   `json:"retailTotalMinor"`
+	AgentProfitTotalMinor    int64   `json:"agentProfitTotalMinor"`
+	AcceptedPaymentAttemptID *string `json:"acceptedPaymentAttemptId"`
+	PriceExpired             bool    `json:"priceExpired"`
+}
+
+func (q *Queries) LockOrder(ctx context.Context, id string) (LockOrderRow, error) {
+	row := q.db.QueryRow(ctx, lockOrder, id)
+	var i LockOrderRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicReference,
+		&i.AgentID,
+		&i.ProductID,
+		&i.Quantity,
+		&i.PaymentState,
+		&i.RetailTotalMinor,
+		&i.AgentProfitTotalMinor,
+		&i.AcceptedPaymentAttemptID,
+		&i.PriceExpired,
+	)
+	return i, err
+}
+
+const openAttempt = `-- name: OpenAttempt :exec
+UPDATE payment_attempt SET state = 'PENDING_AUTHORIZATION', provider_status = 'initialized',
+  provider_access_code = $2, authorization_display_text = $3, initialized_at = now(),
+  next_reconciliation_at = authorization_expires_at, version = version + 1, updated_at = now()
+WHERE provider_reference = $1 AND state = 'CREATED'
+`
+
+type OpenAttemptParams struct {
+	ProviderReference        string  `json:"providerReference"`
+	ProviderAccessCode       *string `json:"providerAccessCode"`
+	AuthorizationDisplayText *string `json:"authorizationDisplayText"`
+}
+
+func (q *Queries) OpenAttempt(ctx context.Context, arg OpenAttemptParams) error {
+	_, err := q.db.Exec(ctx, openAttempt, arg.ProviderReference, arg.ProviderAccessCode, arg.AuthorizationDisplayText)
+	return err
+}
+
+const payOrder = `-- name: PayOrder :exec
+UPDATE "order" SET accepted_payment_attempt_id = $3::uuid, payment_state = 'PAID',
+  fulfillment_state = $2, version = version + 1, updated_at = now()
+WHERE id = $1
+`
+
+type PayOrderParams struct {
+	ID               string `json:"id"`
+	FulfillmentState string `json:"fulfillmentState"`
+	AttemptID        string `json:"attemptId"`
+}
+
+func (q *Queries) PayOrder(ctx context.Context, arg PayOrderParams) error {
+	_, err := q.db.Exec(ctx, payOrder, arg.ID, arg.FulfillmentState, arg.AttemptID)
+	return err
+}
+
+const postponeAttempt = `-- name: PostponeAttempt :exec
+UPDATE payment_attempt SET state = 'RECONCILING', provider_status = $2::text,
+  authorization_display_text = COALESCE($3, authorization_display_text),
+  next_reconciliation_at = now() + make_interval(secs => $4::float8),
+  version = version + 1, updated_at = now()
+WHERE provider_reference = $1 AND state = ANY($5::text[]::payment_attempt_state[])
+  AND provider_status IS DISTINCT FROM 'INITIATION_UNCONFIRMED'
+`
+
+type PostponeAttemptParams struct {
+	ProviderReference string   `json:"providerReference"`
+	Status            string   `json:"status"`
+	DisplayText       *string  `json:"displayText"`
+	DelaySeconds      float64  `json:"delaySeconds"`
+	FromStates        []string `json:"fromStates"`
+}
+
+// Paystack gave no clear answer to the last question.
+func (q *Queries) PostponeAttempt(ctx context.Context, arg PostponeAttemptParams) error {
+	_, err := q.db.Exec(ctx, postponeAttempt,
+		arg.ProviderReference,
+		arg.Status,
+		arg.DisplayText,
+		arg.DelaySeconds,
+		arg.FromStates,
+	)
+	return err
+}
+
+const saveWebhook = `-- name: SaveWebhook :one
+INSERT INTO payment_event (payment_attempt_id, provider_event_identity, event_type,
+  provider_reference, provider_transaction_id, reported_amount_minor, reported_currency,
+  payload_fingerprint, safe_metadata)
+VALUES ((SELECT a.id FROM payment_attempt a WHERE a.provider_reference = $1),
+  $2, $3, $1, $4,
+  $5, $6, $7, $8)
+ON CONFLICT (provider_event_identity) DO UPDATE
+  SET provider_event_identity = excluded.provider_event_identity
+RETURNING id, processing_state, payment_attempt_id
+`
+
+type SaveWebhookParams struct {
+	ProviderReference *string `json:"providerReference"`
+	Identity          string  `json:"identity"`
+	EventType         string  `json:"eventType"`
+	TransactionID     *string `json:"transactionId"`
+	AmountMinor       *int64  `json:"amountMinor"`
+	Currency          *string `json:"currency"`
+	Fingerprint       []byte  `json:"fingerprint"`
+	Metadata          []byte  `json:"metadata"`
+}
+
+type SaveWebhookRow struct {
+	ID               string  `json:"id"`
+	ProcessingState  string  `json:"processingState"`
+	PaymentAttemptID *string `json:"paymentAttemptId"`
+}
+
+// The same webhook again returns the row of the first.
+func (q *Queries) SaveWebhook(ctx context.Context, arg SaveWebhookParams) (SaveWebhookRow, error) {
+	row := q.db.QueryRow(ctx, saveWebhook,
+		arg.ProviderReference,
+		arg.Identity,
+		arg.EventType,
+		arg.TransactionID,
+		arg.AmountMinor,
+		arg.Currency,
+		arg.Fingerprint,
+		arg.Metadata,
+	)
+	var i SaveWebhookRow
+	err := row.Scan(&i.ID, &i.ProcessingState, &i.PaymentAttemptID)
+	return i, err
+}
+
+const setAttempt = `-- name: SetAttempt :exec
+UPDATE payment_attempt SET state = $2, provider_status = $3,
+  classification = COALESCE($5::text::payment_attempt_classification, classification),
+  provider_transaction_id = COALESCE($6, provider_transaction_id),
+  next_reconciliation_at = $4, last_verified_at = now(), version = version + 1, updated_at = now()
+WHERE id = $1
+`
+
+type SetAttemptParams struct {
+	ID                   string     `json:"id"`
+	State                string     `json:"state"`
+	ProviderStatus       *string    `json:"providerStatus"`
+	NextReconciliationAt *time.Time `json:"nextReconciliationAt"`
+	Classification       *string    `json:"classification"`
+	TransactionID        *string    `json:"transactionId"`
+}
+
+func (q *Queries) SetAttempt(ctx context.Context, arg SetAttemptParams) error {
+	_, err := q.db.Exec(ctx, setAttempt,
+		arg.ID,
+		arg.State,
+		arg.ProviderStatus,
+		arg.NextReconciliationAt,
+		arg.Classification,
+		arg.TransactionID,
+	)
+	return err
 }
 
 const sumPaidOrders = `-- name: SumPaidOrders :one

@@ -12,7 +12,7 @@ import (
 
 // Without a database every accepted request fails, but not with a 429.
 func TestEveryLimitIsOnARoute(t *testing.T) {
-	router := newRouter(nil, config.Config{}, slog.New(slog.DiscardHandler))
+	router := newApp(nil, config.Config{}, slog.New(slog.DiscardHandler)).router()
 	for pattern, limit := range limits {
 		method, path, _ := strings.Cut(pattern, " ")
 		for sent := range limit.Count + 1 {

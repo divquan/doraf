@@ -26,19 +26,30 @@ type Fields struct {
 	problems []string
 }
 
+// ErrNotJSON refuses a body that is not a JSON object.
+var ErrNotJSON = BadRequest("The request body is not a valid JSON object")
+
+// RawBody reads a request body as it was sent.
+func RawBody(r *http.Request) ([]byte, error) {
+	raw, err := io.ReadAll(r.Body)
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		return nil, &Error{Status: http.StatusRequestEntityTooLarge, Message: "The request body is too large"}
+	} else if err != nil {
+		return nil, ErrNotJSON
+	}
+	return raw, nil
+}
+
 // Body reads a request body. An empty one counts as an empty object.
 func Body[T any](r *http.Request, read func(*Fields) T) (T, error) {
 	var none T
 	fields := Fields{values: map[string]jsontext.Value{}}
-	raw, err := io.ReadAll(r.Body)
-	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-		return none, &Error{Status: http.StatusRequestEntityTooLarge, Message: "The request body is too large"}
-	}
-	if err == nil && len(bytes.TrimSpace(raw)) > 0 {
-		err = json.Unmarshal(raw, &fields.values)
-	}
+	raw, err := RawBody(r)
 	if err != nil {
-		return none, BadRequest("The request body is not a valid JSON object")
+		return none, err
+	}
+	if len(bytes.TrimSpace(raw)) > 0 && json.Unmarshal(raw, &fields.values) != nil {
+		return none, ErrNotJSON
 	}
 
 	body := read(&fields)
@@ -188,7 +199,12 @@ const maxSafe = 1<<53 - 1
 
 // Whole reads a whole number that is zero or more, such as money in pesewas.
 func (f *Fields) Whole(name string) int64 {
-	return f.whole(name, f.take(name))
+	return f.WholeBetween(name, 0, maxSafe)
+}
+
+// WholeBetween reads a whole number within limits.
+func (f *Fields) WholeBetween(name string, least, most int64) int64 {
+	return f.whole(name, f.take(name), least, most)
 }
 
 // OptionalWhole returns nil when the field is missing or null.
@@ -197,18 +213,18 @@ func (f *Fields) OptionalWhole(name string) *int64 {
 	if raw == nil || raw.Kind() == 'n' {
 		return nil
 	}
-	value := f.whole(name, raw)
+	value := f.whole(name, raw, 0, maxSafe)
 	return &value
 }
 
-func (f *Fields) whole(name string, raw jsontext.Value) int64 {
+func (f *Fields) whole(name string, raw jsontext.Value, least, most int64) int64 {
 	var number float64
 	isNumber := raw.Kind() == '0' && json.Unmarshal(raw, &number) == nil
-	if !isNumber || number > maxSafe {
-		f.fail(name, fmt.Sprintf("must not be greater than %d", maxSafe))
+	if !isNumber || number > float64(most) {
+		f.fail(name, fmt.Sprintf("must not be greater than %d", most))
 	}
-	if !isNumber || number < 0 {
-		f.fail(name, "must not be less than 0")
+	if !isNumber || number < float64(least) {
+		f.fail(name, fmt.Sprintf("must not be less than %d", least))
 	}
 	if !isNumber || number != math.Trunc(number) {
 		f.fail(name, "must be an integer number")

@@ -63,7 +63,21 @@ type AgentPrice struct {
 // ForAgent lists what an agent can sell. Products without a usable price range
 // are left out.
 func (s *Service) ForAgent(ctx context.Context, agentID string) ([]AgentPrice, error) {
-	rows, err := s.queries.ListAgentPrices(ctx, pricingdb.ListAgentPricesParams{AgentID: agentID})
+	return listPrices(ctx, s.queries, agentID, nil)
+}
+
+// ForSale returns one product as an agent sells it now. It is nil when the
+// product has no usable price range.
+func ForSale(ctx context.Context, tx pgx.Tx, agentID, productID string) (*AgentPrice, error) {
+	prices, err := listPrices(ctx, pricingdb.New(tx), agentID, &productID)
+	if err != nil || len(prices) == 0 {
+		return nil, err
+	}
+	return &prices[0], nil
+}
+
+func listPrices(ctx context.Context, queries *pricingdb.Queries, agentID string, productID *string) ([]AgentPrice, error) {
+	rows, err := queries.ListAgentPrices(ctx, pricingdb.ListAgentPricesParams{AgentID: agentID, ProductID: productID})
 	if err != nil {
 		return nil, err
 	}
@@ -319,8 +333,7 @@ func (s *Service) createPolicy(w http.ResponseWriter, r *http.Request, staff ide
 		clamped, err := s.announce(ctx, tx, staff, announcement{
 			aggregate: "PRODUCT_PRICING_POLICY", id: policy.ID, reason: body.Reason, productID: productID,
 			startsAt: policy.EffectiveFrom, isScheduled: row.IsScheduled,
-			created: map[string]string{"policyId": policy.ID},
-			due:     map[string]string{"policyId": policy.ID, "requestId": httpx.RequestID(ctx)},
+			details: map[string]string{"policyId": policy.ID},
 		})
 		if err != nil {
 			return none, err
@@ -429,8 +442,7 @@ func (s *Service) createOverride(w http.ResponseWriter, r *http.Request, staff i
 			aggregate: "AGENT_PRICING_OVERRIDE", id: override.ID, reason: body.Reason,
 			productID: productID, agentID: &agentID,
 			startsAt: override.EffectiveFrom, isScheduled: row.IsScheduled,
-			created: where,
-			due:     map[string]string{"overrideId": override.ID, "requestId": httpx.RequestID(ctx)},
+			details: where,
 		})
 		if err != nil {
 			return none, err
@@ -534,7 +546,7 @@ type announcement struct {
 	agentID               *string
 	startsAt              time.Time
 	isScheduled           bool
-	created, due          map[string]string
+	details               map[string]string
 }
 
 // announce queues the events of a new policy or override. One that is already
@@ -542,7 +554,7 @@ type announcement struct {
 func (s *Service) announce(ctx context.Context, tx pgx.Tx, staff identity.Staff, change announcement) (clamped int, err error) {
 	event := operations.OutboxEvent{
 		Type: change.aggregate + "_CREATED", AggregateType: change.aggregate, AggregateID: change.id,
-		Version: 1, Payload: change.created,
+		Version: 1, Payload: change.details,
 	}
 	if err := operations.Enqueue(ctx, tx, event); err != nil {
 		return 0, err
@@ -550,7 +562,7 @@ func (s *Service) announce(ctx context.Context, tx pgx.Tx, staff identity.Staff,
 	if !change.isScheduled {
 		return s.clamp(ctx, tx, staff.Actor, change.productID, change.agentID, change.reason)
 	}
-	event.Type, event.Payload, event.AvailableAt = change.aggregate+"_ACTIVATION_DUE", change.due, &change.startsAt
+	event.Type, event.AvailableAt = change.aggregate+"_ACTIVATION_DUE", &change.startsAt
 	return 0, operations.Enqueue(ctx, tx, event)
 }
 

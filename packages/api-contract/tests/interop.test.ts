@@ -7,6 +7,7 @@ import type { RunningApi } from "../src/target.ts"
 import { go } from "../src/targets/go.ts"
 import {
   accepted,
+  idempotent,
   testFinish,
   useWorld,
   type Administrator,
@@ -141,6 +142,57 @@ test("NestJS decrypts vouchers that Go encrypted", async () => {
   )
 })
 
+const buyer = (of: Order) => ({
+  headers: { "x-checkout-token": of.checkoutToken },
+})
+
+test("each finishes an order that the other started", async () => {
+  await world.importVouchers(administrator, productId, 4)
+  const placed: Order[] = []
+  for (const [seller, cashier] of [
+    [goApi, world.api],
+    [world.api, goApi],
+  ] as const) {
+    const started = world.order(
+      agent,
+      await seller.post(
+        `/v1/sales-channels/web/${agent.webSalesId}/orders`,
+        world.checkoutBody(productId, 2),
+        { headers: idempotent() }
+      )
+    )
+    const payment = world.providers.paystack.transaction(
+      started.paymentReference
+    )
+    payment.status = "success"
+    const { body, signature } = world.providers.paystack.webhook(
+      "charge.success",
+      payment
+    )
+    accepted(
+      await cashier.call("POST", "/v1/payments/paystack/webhook", {
+        rawBody: body,
+        headers: { "x-paystack-signature": signature },
+      })
+    )
+    placed.push(started)
+  }
+  await world.settle()
+  for (const sold of [...placed, order]) {
+    const [nest, go] = await Promise.all(
+      [world.api, goApi].map((api) =>
+        api.post(`${sold.path}/reveal`, undefined, buyer(sold))
+      )
+    )
+    accepted(nest!)
+    assert.deepEqual(go!.body, nest!.body)
+    const messages = world.providers.hubtel
+      .messagesTo("0241234567")
+      .filter((content) => content.includes(sold.reference))
+    assert.equal(messages.length, nest!.body.vouchers.length)
+  }
+})
+
 test("both answer alike", async () => {
   await world.settle()
   const staff = administrator.token
@@ -167,6 +219,11 @@ test("both answer alike", async () => {
     [`${auth}/sales-summary`, agent.token],
     [`/v1/sales-channels/web/${agent.webSalesId}`],
   ]
+  const [nestStatus, goStatus] = await Promise.all([
+    world.api.get(order.path, buyer(order)),
+    goApi.get(order.path, buyer(order)),
+  ])
+  assert.deepEqual(goStatus.body, nestStatus.body)
   const answer = ({ status, body }: ApiResponse) => ({ status, body })
   for (const [path, token] of reads) {
     const [nest, go] = await Promise.all([

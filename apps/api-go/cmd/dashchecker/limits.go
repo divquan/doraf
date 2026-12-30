@@ -25,4 +25,11 @@ var limits = map[string]httpx.Limit{
 	"POST /v1/agent-auth/login/verify":          perMinute(10),
 	"POST /v1/agent-auth/withdrawals/otp":       perMinute(10),
 	"POST /v1/agent-auth/withdrawals/verify":    perMinute(10),
+
+	// The storefront asks for the status every five seconds.
+	"POST /v1/sales-channels/web/{webSalesId}/orders":                         perMinute(10),
+	"GET /v1/sales-channels/web/{webSalesId}/orders/{orderReference}":         perMinute(30),
+	"POST /v1/sales-channels/web/{webSalesId}/orders/{orderReference}/retry":  perMinute(10),
+	"POST /v1/sales-channels/web/{webSalesId}/orders/{orderReference}/verify": perMinute(10),
+	"POST /v1/sales-channels/web/{webSalesId}/orders/{orderReference}/reveal": perMinute(10),
 }

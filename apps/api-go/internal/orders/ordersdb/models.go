@@ -3,3 +3,32 @@
 //   sqlc v1.32.0
 
 package ordersdb
+
+import (
+	"time"
+)
+
+type PaymentAttempt struct {
+	ID                       string     `json:"id"`
+	OrderID                  string     `json:"orderId"`
+	AttemptNumber            int32      `json:"attemptNumber"`
+	Provider                 string     `json:"provider"`
+	ProviderReference        string     `json:"providerReference"`
+	SyntheticEmailCiphertext []byte     `json:"syntheticEmailCiphertext"`
+	SyntheticEmailMask       string     `json:"syntheticEmailMask"`
+	ExpectedAmountMinor      int64      `json:"expectedAmountMinor"`
+	Currency                 string     `json:"currency"`
+	State                    string     `json:"state"`
+	Classification           string     `json:"classification"`
+	ProviderTransactionID    *string    `json:"providerTransactionId"`
+	AuthorizationExpiresAt   time.Time  `json:"authorizationExpiresAt"`
+	NextReconciliationAt     *time.Time `json:"nextReconciliationAt"`
+	Version                  int32      `json:"version"`
+	CreatedAt                time.Time  `json:"createdAt"`
+	UpdatedAt                time.Time  `json:"updatedAt"`
+	AuthorizationDisplayText *string    `json:"authorizationDisplayText"`
+	InitializedAt            *time.Time `json:"initializedAt"`
+	LastVerifiedAt           *time.Time `json:"lastVerifiedAt"`
+	ProviderStatus           *string    `json:"providerStatus"`
+	ProviderAccessCode       *string    `json:"providerAccessCode"`
+}

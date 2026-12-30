@@ -34,10 +34,13 @@ export function normalize(value: unknown): unknown {
   const replace = (text: string): string => {
     if (TIME.test(text)) return "<time>"
     // The NestJS API says this in two ways.
-    let result = text.replace(
-      "must match /\\S/ regular expression",
-      "must not be blank"
-    )
+    let result = text
+      .replace("must match /\\S/ regular expression", "must not be blank")
+      // It also passes on what its JSON parser said.
+      .replace(
+        /^Expected property name .* in JSON at .*$/,
+        "The request body is not a valid JSON object"
+      )
     for (const [name, pattern] of VARYING) {
       result = result.replace(pattern, (match) => {
         const known = seen.get(match)

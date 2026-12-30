@@ -14,14 +14,18 @@ import (
 
 	"github.com/divquan/doraf/apps/api-go/internal/agents"
 	"github.com/divquan/doraf/apps/api-go/internal/catalog"
+	"github.com/divquan/doraf/apps/api-go/internal/delivery"
 	"github.com/divquan/doraf/apps/api-go/internal/identity"
 	"github.com/divquan/doraf/apps/api-go/internal/inventory"
+	"github.com/divquan/doraf/apps/api-go/internal/operations"
 	"github.com/divquan/doraf/apps/api-go/internal/orders"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/config"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/db"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/hubtel"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/loops"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/migrate"
+	"github.com/divquan/doraf/apps/api-go/internal/platform/paystack"
 	"github.com/divquan/doraf/apps/api-go/internal/pricing"
 	"github.com/divquan/doraf/apps/api-go/migrations"
 )
@@ -38,18 +42,61 @@ func serve(ctx context.Context, settings config.Config, logger *slog.Logger) err
 	if err := migrate.Check(ctx, database, migrations.Files); err != nil {
 		return err
 	}
-	return listen(ctx, settings, logger, newRouter(database, settings, logger))
+	api := newApp(database, settings, logger)
+
+	working, stop := context.WithCancel(ctx)
+	defer stop()
+	stopped := make(chan error, 1)
+	go func() { stopped <- api.runBackground(working); stop() }()
+	err = listen(working, settings, logger, api.router())
+	stop()
+	select {
+	case failure := <-stopped:
+		return errors.Join(err, failure)
+	case <-time.After(shutdownTimeout):
+		// Whatever is left runs again after its lease.
+		return err
+	}
 }
 
-func newRouter(database *pgxpool.Pool, settings config.Config, logger *slog.Logger) *httpx.Router {
-	router := httpx.NewRouter(logger, limits, string(settings.WebAppSecret))
+// app is every part of the API, connected.
+type app struct {
+	database  *pgxpool.Pool
+	settings  config.Config
+	logger    *slog.Logger
+	people    *identity.Service
+	pricing   *pricing.Service
+	agents    *agents.Service
+	inventory *inventory.Service
+	orders    *orders.Service
+	delivery  *delivery.Service
+	alerts    *operations.Alerts
+}
+
+func newApp(database *pgxpool.Pool, settings config.Config, logger *slog.Logger) *app {
+	sms, email := hubtel.New(settings.Hubtel), loops.New(settings.Loops)
+	people := identity.New(database, settings.Keys, settings.Internal)
+	prices := pricing.New(database)
+	stock := inventory.New(database, settings.Keys)
+	return &app{
+		database: database, settings: settings, logger: logger,
+		people: people, pricing: prices, inventory: stock,
+		agents:   agents.New(database, people, prices, sms, logger, settings),
+		orders:   orders.New(database, stock, paystack.New(settings.Paystack), logger, settings),
+		delivery: delivery.New(database, stock, sms, email, logger, settings),
+		alerts:   operations.NewAlerts(logger, email, settings.Alerts),
+	}
+}
+
+func (a *app) router() *httpx.Router {
+	router := httpx.NewRouter(a.logger, limits, string(a.settings.WebAppSecret))
 	router.Handle("GET /health/live", func(w http.ResponseWriter, _ *http.Request) error {
 		return httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	router.Handle("GET /health/ready", func(w http.ResponseWriter, r *http.Request) error {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
-		if err := database.Ping(ctx); err != nil {
+		if err := a.database.Ping(ctx); err != nil {
 			return err
 		}
 		return httpx.JSON(w, http.StatusOK, struct {
@@ -57,14 +104,12 @@ func newRouter(database *pgxpool.Pool, settings config.Config, logger *slog.Logg
 			Dependencies []string `json:"dependencies"`
 		}{"ok", []string{"database"}})
 	})
-	people := identity.New(database, settings.Keys, settings.Internal)
-	people.Routes(router)
-	catalog.Routes(router, database, people)
-	prices := pricing.New(database)
-	prices.Routes(router, people)
-	agents.New(database, people, prices, hubtel.New(settings.Hubtel), logger, settings).Routes(router)
-	inventory.New(database, settings.Keys).Routes(router, people)
-	orders.New(database).Routes(router, people)
+	a.people.Routes(router)
+	catalog.Routes(router, a.database, a.people)
+	a.pricing.Routes(router, a.people)
+	a.agents.Routes(router)
+	a.inventory.Routes(router, a.people)
+	a.orders.Routes(router, a.people)
 	return router
 }
 

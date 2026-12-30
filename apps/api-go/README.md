@@ -1,9 +1,10 @@
 # API in Go
 
 The replacement for `apps/api`, built in phases by
-[Plan 005](../../plans/005-rewrite-api-in-go.md). So far it has the
-schema, sign-in for staff and agents, storefront details, pricing, voucher
-stock, and order lists. It cannot sell yet. The NestJS API is still the working one.
+[Plan 005](../../plans/005-rewrite-api-in-go.md). So far it has
+sign-in for staff and agents, storefront details, pricing, voucher stock,
+checkout, payments, and delivery. It has no withdrawals, refunds, voucher
+recovery, or reports yet. The NestJS API is still the working one.
 
 ## Work on it
 
@@ -44,8 +45,32 @@ pnpm --filter admin --filter agent --parallel dev
 - `internal/platform`: what every domain shares
 - `internal/<domain>`: one package per module in
   [modules.md](../../docs/architecture/modules.md), each with its `queries.sql`
+- `cmd/dashchecker/*_test.go`: whole purchases, with crowds, repeated webhooks,
+  and crashes at every step
 - `migrations`: SQL applied in name order. Add files; never edit an applied one,
   because `migrate` and `serve` refuse a changed file.
+
+Transactions take their locks in one order, listed at `InTx` in
+`internal/platform/db/tx.go`. Follow it in new code, or two requests can block
+each other.
+
+## Background work
+
+`serve` also sends messages, applies scheduled prices, and checks waiting
+payments. Work is saved in the `outbox_event` table together with the change that
+needs it. It is tried up to ten times, then marked `FAILED` with an alert.
+
+To do one round by hand, for example after an outage, run `dashchecker job` with
+one of these names:
+
+| Job                      | What it does                                     | `serve` runs it |
+| ------------------------ | ------------------------------------------------ | --------------- |
+| `outbox-repair`          | Does all saved work that is due                  | all the time    |
+| `payment-initialization` | Opens payments whose first attempt was cut short | every 2 minutes |
+| `payment-reconciliation` | Asks Paystack about payments without an outcome  | every 5 minutes |
+
+Alerts are log lines with the message `alert`. Set the two alert settings below
+to get them by email too. The template in Loops gets `problem` and `reference`.
 
 ## Settings
 
@@ -66,6 +91,7 @@ service lists every bad setting at once and never prints a secret.
 | `INTERNAL_AUTH_RP_NAME`, `INTERNAL_AUTH_RP_ID`, `INTERNAL_AUTH_ORIGIN` | yes           | Administrator passkeys                                    |
 | `HUBTEL_CLIENT_ID`, `HUBTEL_CLIENT_SECRET`, `HUBTEL_SENDER_ID`         | together      | SMS                                                       |
 | `LOOPS_API_KEY`, `LOOPS_VOUCHER_TRANSACTIONAL_ID`                      | together      | Email                                                     |
+| `ALERT_EMAIL`, `LOOPS_ALERT_TRANSACTIONAL_ID`                          | together      | Email about problems, through Loops                       |
 | `TLS_DOMAINS`                                                          |               | Domains to serve over HTTPS, separated by commas          |
 
 Session, code, and token lifetimes keep the names and defaults in

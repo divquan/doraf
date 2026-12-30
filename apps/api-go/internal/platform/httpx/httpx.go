@@ -141,6 +141,11 @@ func RequestID(ctx context.Context) string {
 	return id
 }
 
+// WithRequestID continues, in the background, what an earlier request started.
+func WithRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestIDKey{}, id)
+}
+
 var safeRequestID = regexp.MustCompile(`^[\w.-]{1,100}$`)
 
 func (router *Router) ServeHTTP(writer http.ResponseWriter, r *http.Request) {
@@ -152,7 +157,7 @@ func (router *Router) ServeHTTP(writer http.ResponseWriter, r *http.Request) {
 	w := &response{ResponseWriter: writer}
 	w.Header().Set("X-Request-Id", id)
 	w.Header().Set("Cache-Control", "no-store") // Nearly everything here is private.
-	r = r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id))
+	r = r.WithContext(WithRequestID(r.Context(), id))
 
 	defer func() {
 		if cause := recover(); cause != nil {

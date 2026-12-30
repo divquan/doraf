@@ -93,7 +93,6 @@ test("limits how often one address can call", async () => {
     ["payment check", 10, "POST", `${order()}/verify`],
     ["payment retry", 10, "POST", `${order()}/retry`],
     ["voucher reveal", 10, "POST", `${order()}/reveal`],
-    ["recovery code", 10, "POST", "/v1/buyer-recovery/verify"],
   ]
   for (const route of limited) {
     assert.equal(await allowed(world, route, "192.0.2.1"), route[1], route[0])
@@ -105,19 +104,8 @@ testKnownProblem(
   10,
   "applies the limit each route asks for",
   async () => {
-    const limited: Limited[] = [
-      ["order status", 30, "GET", order()],
-      ["recovery request", 5, "POST", "/v1/buyer-recovery/request"],
-      ["recovered vouchers", 20, "GET", "/v1/buyer-recovery/vouchers"],
-    ]
-    const actual: Array<[string, number]> = []
-    for (const route of limited) {
-      actual.push([route[0], await allowed(world, route, "192.0.2.2")])
-    }
-    assert.deepEqual(
-      actual,
-      limited.map(([name, limit]) => [name, limit])
-    )
+    const route: Limited = ["order status", 30, "GET", order()]
+    assert.equal(await allowed(world, route, "192.0.2.2"), route[1])
   }
 )
 

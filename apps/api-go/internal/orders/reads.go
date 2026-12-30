@@ -1,4 +1,3 @@
-// Package orders owns what buyers order. For now it only reads orders.
 package orders
 
 import (
@@ -10,18 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/divquan/doraf/apps/api-go/internal/identity"
 	"github.com/divquan/doraf/apps/api-go/internal/orders/ordersdb"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/httpx"
 )
 
-type Service struct{ queries *ordersdb.Queries }
-
-func New(pool *pgxpool.Pool) *Service { return &Service{ordersdb.New(pool)} }
-
-func (s *Service) Routes(router *httpx.Router, people *identity.Service) {
+func (s *Service) staffRoutes(router *httpx.Router, people *identity.Service) {
 	router.Handle("GET /v1/agent-auth/orders",
 		people.Agent(func(w http.ResponseWriter, r *http.Request, agent identity.Agent) error {
 			return s.list(w, r, &agent.ID)

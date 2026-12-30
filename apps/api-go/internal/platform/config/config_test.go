@@ -87,6 +87,7 @@ func TestRefusesBadSettings(t *testing.T) {
 		"live in dev":       {map[string]string{"APP_ENV": "development"}, "PAYSTACK_MODE must be sandbox"},
 		"guest domain":      {map[string]string{"PAYSTACK_GUEST_EMAIL_DOMAIN": "localhost"}, "public email domain"},
 		"half Hubtel":       {map[string]string{"HUBTEL_CLIENT_ID": "x"}, "must be set together"},
+		"half alerts":       {map[string]string{"ALERT_EMAIL": "owner@example.com"}, "must be set together"},
 		"half Loops":        {map[string]string{"LOOPS_API_KEY": "x"}, "must be set together"},
 		"insecure provider": {map[string]string{"PAYSTACK_BASE_URL": "http://api.example.com"}, "https:// URL"},
 		"origin path":       {map[string]string{"INTERNAL_AUTH_ORIGIN": "https://admin.example.com/"}, "without a path"},
