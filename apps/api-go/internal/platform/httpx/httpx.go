@@ -24,6 +24,7 @@ import (
 type Error struct {
 	Status     int
 	Message    any           // string, or []string for validation failures
+	Body       any           // sent instead of the usual body when set
 	Cause      error         // only for the logs
 	RetryAfter time.Duration // sent as a header when set
 }
@@ -87,7 +88,13 @@ func NewRouter(logger *slog.Logger, limits map[string]Limit, webAppSecret string
 	return router
 }
 
+// Handle adds a route that accepts bodies of a normal size.
 func (router *Router) Handle(pattern string, handler HandlerFunc) {
+	router.HandleUpTo(maxBody, pattern, handler)
+}
+
+// HandleUpTo adds a route with its own limit on the body, in bytes.
+func (router *Router) HandleUpTo(maxBody int64, pattern string, handler HandlerFunc) {
 	if limit, ok := router.limits[pattern]; ok {
 		unlimited := handler
 		handler = func(w http.ResponseWriter, r *http.Request) error {
@@ -164,15 +171,21 @@ func (router *Router) fail(w *response, err error) {
 	if w.status != 0 {
 		return // Too late to change the answer.
 	}
-	body := errorBody{Message: "Internal server error", StatusCode: 500}
 	known, ok := errors.AsType[*Error](err)
-	if ok {
+	if !ok {
+		known = &Error{
+			Status: http.StatusInternalServerError,
+			Body:   errorBody{Message: "Internal server error", StatusCode: http.StatusInternalServerError},
+		}
+	}
+	body := known.Body
+	if body == nil {
 		body = errorBody{known.Message, http.StatusText(known.Status), known.Status}
 	}
-	if known != nil && known.RetryAfter > 0 {
+	if known.RetryAfter > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(known.RetryAfter.Seconds()))))
 	}
-	if err := JSON(w, body.StatusCode, body); err != nil {
+	if err := JSON(w, known.Status, body); err != nil {
 		w.err = errors.Join(w.err, err)
 	}
 }

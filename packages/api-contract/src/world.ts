@@ -9,7 +9,7 @@ import { ApiClient, type ApiResponse, type CallOptions } from "./client.ts"
 import { TestDatabase } from "./database.ts"
 import { Expected } from "./golden.ts"
 import { RELYING_PARTY } from "./keys.ts"
-import { FakeProviders } from "./providers.ts"
+import { FakeProviders, type ProviderRoutes } from "./providers.ts"
 import type { RunningApi } from "./target.ts"
 import { selectedTarget } from "./targets/index.ts"
 
@@ -45,6 +45,7 @@ export class World {
   readonly target = selectedTarget()
   api!: ApiClient
   running!: RunningApi
+  providerRoutes!: ProviderRoutes
   db!: TestDatabase
   /** Values that must never reach the logs. */
   readonly secrets = new Set<string>()
@@ -59,9 +60,10 @@ export class World {
 
   async start(): Promise<void> {
     this.db = await TestDatabase.create()
+    this.providerRoutes = await this.providers.start()
     this.running = await this.target.start({
       databaseUrl: this.db.url,
-      providers: await this.providers.start(),
+      providers: this.providerRoutes,
       logFile: this.logFile,
     })
     this.api = new ApiClient(this.running.url, (ip) =>

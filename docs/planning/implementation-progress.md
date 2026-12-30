@@ -84,7 +84,8 @@ endpoints fail; see the problem list in
 `apps/api-go` has the configuration, schema, image, and budget checks that the
 later phases build on, and Phase 3 added sign-in, agent onboarding,
 storefront details, pricing, and order lists. The product owner
-confirmed passkeys on a real device. Plan 004 provisioning is on hold.
+confirmed passkeys on a real device. Phase 4 added voucher stock: each API
+decrypts what the other encrypted. Plan 004 provisioning is on hold.
 
 ## Capability status
 

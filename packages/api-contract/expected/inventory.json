@@ -64,6 +64,116 @@
       "statusCode": 400
     }
   },
+  "preview with malformed rows": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "entries.0.property extra should not exist",
+        "entries.0.serialNumber must be shorter than or equal to 128 characters",
+        "entries.0.serialNumber must be a string",
+        "entries.0.pin must be shorter than or equal to 64 characters",
+        "entries.1.serialNumber must be shorter than or equal to 128 characters",
+        "entries.1.pin must be shorter than or equal to 64 characters",
+        "entries.1.pin must be a string",
+        "entries.each value in nested property entries must be either object or array"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "preview with rows that are not a list": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "entries must contain at least 1 elements",
+        "entries must be an array",
+        "each value in nested property entries must be either object or array"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "preview with every kind of bad value": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "valid": false,
+      "sourceRowCount": 5,
+      "acceptedRowCount": 1,
+      "errors": [
+        {
+          "rowNumber": 2,
+          "field": "pin",
+          "code": "MISSING_PIN",
+          "message": "PIN is required."
+        },
+        {
+          "rowNumber": 2,
+          "field": "serial_number",
+          "code": "MISSING_SERIAL",
+          "message": "Serial number is required."
+        },
+        {
+          "rowNumber": 3,
+          "field": "pin",
+          "code": "INVALID_PIN",
+          "message": "PIN must contain exactly 12 digits."
+        },
+        {
+          "rowNumber": 3,
+          "field": "serial_number",
+          "code": "INVALID_SERIAL",
+          "message": "Serial number must contain 1 to 64 letters and digits."
+        },
+        {
+          "rowNumber": 4,
+          "field": "pin",
+          "code": "INVALID_PIN",
+          "message": "PIN must contain exactly 12 digits."
+        },
+        {
+          "rowNumber": 4,
+          "field": "serial_number",
+          "code": "INVALID_SERIAL",
+          "message": "Serial number must contain 1 to 64 letters and digits."
+        },
+        {
+          "rowNumber": 6,
+          "field": "pin",
+          "code": "DUPLICATE_PIN_IN_FILE",
+          "message": "PIN duplicates row 5."
+        },
+        {
+          "rowNumber": 6,
+          "field": "serial_number",
+          "code": "DUPLICATE_SERIAL_IN_FILE",
+          "message": "Serial number duplicates row 5."
+        }
+      ]
+    }
+  },
+  "preview for an unknown product": {
+    "route": "POST /v1/admin/inventory/imports/preview",
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "code": "INVENTORY_PRODUCT_NOT_FOUND",
+      "message": "Inventory product <uuid:1> was not found"
+    }
+  },
   "preview without a session": {
     "route": "POST /v1/admin/inventory/imports/preview",
     "status": 401,
@@ -147,6 +257,53 @@
         "acquisitionDate must be a valid ISO 8601 date string",
         "unitAcquisitionCostMinor must be a non-negative integer string",
         "unitAcquisitionCostMinor must be shorter than or equal to 18 characters"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "import nothing": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "productId must be a UUID",
+        "vendorName must not be blank",
+        "vendorName must be longer than or equal to 1 characters",
+        "vendorName must be a string",
+        "vendorReference must not be blank",
+        "vendorReference must be longer than or equal to 1 characters",
+        "vendorReference must be a string",
+        "acquisitionDate must use YYYY-MM-DD",
+        "acquisitionDate must be a valid ISO 8601 date string",
+        "unitAcquisitionCostMinor must be a non-negative integer string",
+        "unitAcquisitionCostMinor must be shorter than or equal to 18 characters",
+        "reason must not be blank",
+        "reason must be longer than or equal to 5 characters",
+        "reason must be a string",
+        "entries must contain at least 1 elements",
+        "entries must be an array"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "import with blank details": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "vendorName must not be blank",
+        "vendorReference must be shorter than or equal to 160 characters",
+        "acquisitionDate must be a valid ISO 8601 date string",
+        "unitAcquisitionCostMinor must be shorter than or equal to 18 characters",
+        "reason must be longer than or equal to 5 characters"
       ],
       "error": "Bad Request",
       "statusCode": 400
@@ -319,6 +476,70 @@
     {
       "event_type": "IMPORTED",
       "count": 2
+    }
+  ],
+  "stored batch": [
+    {
+      "vendor_name": "Second Vendor",
+      "vendor_reference": "INV-3",
+      "acquisition_date": "2026-03-01",
+      "currency": "GHS",
+      "unit_acquisition_cost_minor": "0",
+      "source_row_count": 1,
+      "accepted_row_count": 1,
+      "kms_key_version": "master-key:v1",
+      "crypto_version": 1,
+      "uploaded_by_actor_id": "<uuid:1>",
+      "key_length": 60
+    }
+  ],
+  "stored voucher": [
+    {
+      "serial_mask": "****XY",
+      "pin_mask": "********0042",
+      "serial_key_version": "master-key:v1",
+      "pin_key_version": "master-key:v1",
+      "crypto_version": 1,
+      "availability": "AVAILABLE",
+      "version": 1,
+      "event_type": "IMPORTED",
+      "previous_availability": null,
+      "resulting_availability": "AVAILABLE",
+      "source_type": "INVENTORY_BATCH",
+      "from_batch": true,
+      "actor_id": "<uuid:1>",
+      "safe_metadata": {
+        "batchId": "<uuid:2>",
+        "productId": "<uuid:3>"
+      }
+    }
+  ],
+  "import audit trail": [
+    {
+      "actor_internal_user_id": "<uuid:1>",
+      "actor_role": "ADMINISTRATOR",
+      "action": "INVENTORY_BATCH_IMPORTED",
+      "entity_type": "INVENTORY_BATCH",
+      "entity_id": "<uuid:2>",
+      "reason": "February stock",
+      "authentication_strength": "PHISHING_RESISTANT",
+      "safe_metadata": {
+        "productId": "<uuid:3>",
+        "importedVoucherCount": 2
+      }
+    },
+    {
+      "actor_internal_user_id": "<uuid:1>",
+      "actor_role": "ADMINISTRATOR",
+      "action": "INVENTORY_BATCH_IMPORTED",
+      "entity_type": "INVENTORY_BATCH",
+      "entity_id": "<uuid:4>",
+      "reason": "March stock",
+      "authentication_strength": "PHISHING_RESISTANT",
+      "safe_metadata": {
+        "productId": "<uuid:3>",
+        "importedVoucherCount": 1
+      }
     }
   ]
 }

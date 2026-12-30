@@ -2,7 +2,7 @@
 
 ## Status
 
-- **State**: Phases 0 to 3 done (2026-12-29). Phase 4 is next.
+- **State**: Phases 0 to 4 done (2026-12-29). Phase 5 is next.
 - **Planned at**: commit `bb65502`, 2026-12-29
 - **Risk**: HIGH. This ports all money, voucher, and wallet logic.
 - **Replaces**: Plans 002–004 as the deployment target. The Cloud Tasks and
@@ -116,8 +116,10 @@ problem 6, each has an expected-failure test in
 13. **Storefront details are not checked.** `javascript:alert(1)` is accepted as
     a logo address, and any text as a theme or WhatsApp number.
 14. **A price change that overlaps a scheduled one returns 500** instead of 409.
+15. **Large voucher batches are refused.** The request limit is 100 KB, about
+    2,000 vouchers.
 
-The Go service fixes 3, 8, 12, 13, and 14 so far, and 2 and 10 for the routes it
+The Go service fixes 3, 8, 12, 13, 14, and 15 so far, and 2 and 10 for the routes it
 has.
 
 One smaller thing to settle in Phase 6. The suite records today's behavior:
@@ -337,6 +339,18 @@ range are not adjusted. Order lists and sales summaries came forward from Phase
 
 **Gate**: each implementation decrypts what the other encrypted.
 
+**Passed on 2026-12-29.**
+
+- **NestJS reads Go**: both APIs run on one database that NestJS created. A
+  buyer gets the right vouchers from NestJS after Go imported them. Each API also
+  finds duplicates of the other's vouchers, and 18 read endpoints answer alike.
+- **Go reads NestJS**: Go decrypts a batch written by the NestJS import code,
+  kept as a test file. Phase 5 adds the route that shows this over HTTP.
+
+A batch may hold 10,000 vouchers. Importing one takes about 0.7 seconds and
+raises memory to about 35 MB. Whole batches take turns, because four at once
+came close to the container's 64 MB.
+
 ### Phase 5: Checkout, payments, outbox, delivery
 
 **Gate**:
@@ -353,6 +367,9 @@ passes, and all invariants hold after a randomized run.
 
 ### Phase 7: Cut over
 
+- If a database with real data exists by then, teach `migrate` to take it over.
+  It can only fill an empty one so far. The two schema differences from Phase 2
+  must be applied, and the baseline recorded as done.
 - Deploy to the server and complete one sandbox purchase, refund, withdrawal,
   and voucher recovery through the real web apps.
 - Test a database restore and a voucher decryption from the recovery key.
@@ -372,4 +389,5 @@ Defaults apply unless the product owner says otherwise.
 | Where does PostgreSQL live? | Stay on Supabase, with the server in a nearby region. Running it on the same server is cheaper and faster, but you own backups. | Phase 2 |
 | Who handles HTTPS? | The Go binary, which avoids a second container. Use a reverse proxy instead if other sites share the server. | Phase 2 |
 | Where do the web apps run? | Unchanged. Only their API address and forwarded-IP header change. | Phase 3 |
+| Does any NestJS database hold real data to keep? | Plan for one: `migrate` takes it over. If not, start empty. | Phase 7 |
 | Who receives failure alerts, and how? | Email to one owner. | Phase 5 |

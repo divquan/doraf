@@ -96,7 +96,11 @@ read model.
 Commit creates the batch, all encrypted vouchers, and one append-only import
 event per voucher in a single serializable transaction. Database uniqueness is
 the final defense if another import commits the same serial or PIN after
-preview.
+preview. The Go API uses a read-committed transaction instead, because the
+uniqueness rule alone is enough here.
+
+The Go API accepts up to 10,000 vouchers in one batch. The NestJS API refuses a
+request over 100 KB, which is about 2,000 vouchers.
 
 ## Security requirements
 

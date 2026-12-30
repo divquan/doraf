@@ -1,0 +1,68 @@
+{
+  "productId": "7d9f3a52-1c1e-4b0a-9a51-3b0c5f0a1d11",
+  "batchId": "754ddcdc-943a-428c-bc21-c2a6ce263309",
+  "cryptoVersion": 1,
+  "dataKey": "VTJ3czwqtd1aRsAxM2Go96MzGOATvnACyPOvcv1UqLCkxLablsJuxyvR/nH2j9p9Rx2PTSxJOK18hswJ",
+  "vouchers": [
+    {
+      "serialNumber": "ABC0000001",
+      "pin": "012345678901",
+      "id": "287a5988-3cba-4847-bada-55070271853f",
+      "serialCiphertext": "+d3a07DkdzU+Ew==",
+      "serialNonce": "DpA7pNwhFQAsxLOC",
+      "serialTag": "gngumuiyJcYgsMqrUvc5qA==",
+      "serialFingerprint": "o01xTsek9huZznxjTR580pOtJKB6upKDbZtKTly1yVM=",
+      "serialMask": "******0001",
+      "pinCiphertext": "KngDLd/t6zArt4pF",
+      "pinNonce": "wBPyQwA8s2jX4aK+",
+      "pinTag": "5ZwKSo0+807ql6ij1n4lUg==",
+      "pinFingerprint": "dcOlXgWmovMAWopI1Mko66PNGVBUlTTWvObAAeQevGM=",
+      "pinMask": "********8901"
+    },
+    {
+      "serialNumber": "mixedCase7",
+      "pin": "000000000000",
+      "id": "59b7f03c-90f7-4efb-93a4-a0b0137769a8",
+      "serialCiphertext": "kFRSgmWHei9bww==",
+      "serialNonce": "4EZXbvEuyqhZJ91r",
+      "serialTag": "wXC7WoAiD/CvY3wzgil0lA==",
+      "serialFingerprint": "Y6BHvcTCk/qGCiIeQVXQwWW1qSngjtfy2Et7Ckou7Yo=",
+      "serialMask": "******ASE7",
+      "pinCiphertext": "lRwSH9kVyAmNABKP",
+      "pinNonce": "RaEdGAdgLf2aCK9H",
+      "pinTag": "c3spAWfR3VhX0Hlp7QxaZQ==",
+      "pinFingerprint": "CNJayLIsWSXv1TZG+C7tzztLeYgvcrrKflIiVqQyRVg=",
+      "pinMask": "********0000"
+    },
+    {
+      "serialNumber": "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+      "pin": "999999999999",
+      "id": "cc06fae4-e8ad-4fac-8982-7f45beb34dff",
+      "serialCiphertext": "2BEPZk4IeawwnSTIAduKDuPWoLo6M1bklnTMCDOCBma0JI9xE9EfxeLSQsDpoikNwFdkoevlMHBpEw2/kWmJmQ==",
+      "serialNonce": "QRfwVScWEiuP7sAz",
+      "serialTag": "LFDONFZoKZ+QeG1OZZILRg==",
+      "serialFingerprint": "GSV881Xs0P8X5clMJLOTMmhefrxAcBGMeyWkQEk7NZQ=",
+      "serialMask": "************************************************************ZZZZ",
+      "pinCiphertext": "vs/VPEtAO7PVDUAJ",
+      "pinNonce": "2WXtuRE3R6JucfKf",
+      "pinTag": "hkDTcY6a3kf5TX+NR6j1SA==",
+      "pinFingerprint": "ikU9FtHzh6Qdb8iAY8I1pGvSpyK0KDKH+3EperfH/Mw=",
+      "pinMask": "********9999"
+    },
+    {
+      "serialNumber": "q",
+      "pin": "100000000001",
+      "id": "29c13da0-4b97-4d54-b82f-210ed4bcbf9f",
+      "serialCiphertext": "PA==",
+      "serialNonce": "ZTM7B9qUwJQkkjfw",
+      "serialTag": "qfvXIREwzReo5c23zvWTYQ==",
+      "serialFingerprint": "V1gbkr5qSEPj5HqBkCUF49MdWgEH82b92DAByx9xJgY=",
+      "serialMask": "****Q",
+      "pinCiphertext": "XWOJ7sb9tYXTMP4A",
+      "pinNonce": "9rnBg7K+/sO7KS+4",
+      "pinTag": "rY1hjuI1L9aNL+pTZCfUMw==",
+      "pinFingerprint": "i1VPy0AcArAgR/fsNDRS8O/PA4dCGckQ2wQtPI5jQEs=",
+      "pinMask": "********0001"
+    }
+  ]
+}

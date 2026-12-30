@@ -91,3 +91,26 @@ func TestUnreadableBody(t *testing.T) {
 		t.Errorf("a large body got %d", response.Code)
 	}
 }
+
+func TestList(t *testing.T) {
+	read := func(body string) ([]string, error) {
+		return Body(httptest.NewRequest("POST", "/", strings.NewReader(body)), func(f *Fields) []string {
+			return List(f, "rows", 2, func(f *Fields) string { return f.Text("name") })
+		})
+	}
+	if got, err := read(`{"rows":[{"name":"a"},{"name":"b"}]}`); err != nil || !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Errorf("got %q, %v", got, err)
+	}
+	for body, want := range map[string][]string{
+		`{}`:                               {"rows must contain at least 1 elements", "rows must be an array"},
+		`{"rows":[]}`:                      {"rows must contain at least 1 elements"},
+		`{"rows":[{},{},{}]}`:              {"rows must contain no more than 2 elements"},
+		`{"rows":[{"name":"a"},{"no":1}]}`: {"rows.1.property no should not exist", "rows.1.name must be a string"},
+		`{"rows":[null]}`:                  {"rows.each value in nested property rows must be either object or array"},
+	} {
+		_, err := read(body)
+		if known, ok := errors.AsType[*Error](err); !ok || !reflect.DeepEqual(known.Message, want) {
+			t.Errorf("%s: %v", body, err)
+		}
+	}
+}

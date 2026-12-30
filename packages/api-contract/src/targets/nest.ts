@@ -33,7 +33,7 @@ const TASK_TOKEN = "contract-task-token"
 /** The NestJS API: an HTTP process, a task consumer, and one-shot jobs. */
 export const nest: Target = {
   name: "nest",
-  knownProblems: new Set([1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14]),
+  knownProblems: new Set([1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15]),
   directCallerHeaders: (ip) => ({ "x-forwarded-for": ip }),
   webAppHeaders: () => ({}),
 

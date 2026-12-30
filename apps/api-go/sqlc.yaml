@@ -27,6 +27,8 @@ sql:
           - { db_type: otp_purpose, go_type: string }
           - { db_type: delivery_channel, go_type: string }
           - { db_type: delivery_message_state, go_type: string }
+          - { db_type: voucher_availability, go_type: string }
+          - { db_type: voucher_dispute_disposition, go_type: string }
   - schema: migrations
     engine: postgresql
     queries: internal/operations/queries.sql
@@ -67,3 +69,11 @@ sql:
         <<: *go
         package: ordersdb
         out: internal/orders/ordersdb
+  - schema: migrations
+    engine: postgresql
+    queries: internal/inventory/queries.sql
+    gen:
+      go:
+        <<: *go
+        package: inventorydb
+        out: internal/inventory/inventorydb

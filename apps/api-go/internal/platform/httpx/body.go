@@ -42,15 +42,20 @@ func Body[T any](r *http.Request, read func(*Fields) T) (T, error) {
 	}
 
 	body := read(&fields)
-	var unknown []string
-	for name := range fields.values {
-		unknown = append(unknown, "property "+name+" should not exist")
-	}
-	slices.Sort(unknown)
-	if problems := append(unknown, fields.problems...); len(problems) > 0 {
+	if problems := fields.finish(); len(problems) > 0 {
 		return none, &Error{Status: http.StatusBadRequest, Message: problems}
 	}
 	return body, nil
+}
+
+// finish returns every problem, fields nobody asked for first.
+func (f *Fields) finish() []string {
+	var unknown []string
+	for name := range f.values {
+		unknown = append(unknown, "property "+name+" should not exist")
+	}
+	slices.Sort(unknown)
+	return append(unknown, f.problems...)
 }
 
 func (f *Fields) take(name string) jsontext.Value {
@@ -122,18 +127,28 @@ func (f *Fields) Text(name string, rules ...Rule) string {
 }
 
 func (f *Fields) text(name string, raw jsontext.Value, rules []Rule) string {
-	var value string
-	isText := raw.Kind() == '"' && json.Unmarshal(raw, &value) == nil &&
+	value, isText := f.formatted(name, raw, rules)
+	if !isText {
+		f.fail(name, "must be a string")
+	}
+	return value
+}
+
+// Formatted reads required text whose rules already say what it must look like.
+func (f *Fields) Formatted(name string, rules ...Rule) string {
+	value, _ := f.formatted(name, f.take(name), rules)
+	return value
+}
+
+func (f *Fields) formatted(name string, raw jsontext.Value, rules []Rule) (value string, isText bool) {
+	isText = raw.Kind() == '"' && json.Unmarshal(raw, &value) == nil &&
 		!strings.Contains(value, "\x00") // PostgreSQL cannot store it.
 	for _, rule := range rules {
 		if problem := rule(value, isText); problem != "" {
 			f.fail(name, problem)
 		}
 	}
-	if !isText {
-		f.fail(name, "must be a string")
-	}
-	return value
+	return value, isText
 }
 
 // OptionalText returns nil when the field is missing. Null and "" both mean
@@ -214,6 +229,53 @@ func (f *Fields) Time(name string) time.Time {
 	}
 	f.fail(name, "must be a valid ISO 8601 date string")
 	return time.Time{}
+}
+
+// List reads one to most objects, each the way read does.
+func List[T any](f *Fields, name string, most int, read func(*Fields) T) []T {
+	notObjects := "each value in nested property " + name + " must be either object or array"
+	raw := f.take(name)
+	if raw.Kind() != '[' {
+		f.fail(name, "must contain at least 1 elements")
+		f.fail(name, "must be an array")
+		if raw != nil {
+			f.problems = append(f.problems, notObjects)
+		}
+		return nil
+	}
+
+	// Reads one item at a time, so that a list far too long costs little. The
+	// JSON is known to be valid by now.
+	before := len(f.problems)
+	items := jsontext.NewDecoder(bytes.NewBuffer(raw))
+	_, _ = items.ReadToken()
+	var list []T
+	for items.PeekKind() != ']' {
+		if len(list) == most {
+			f.problems = f.problems[:before]
+			f.fail(name, fmt.Sprintf("must contain no more than %d elements", most))
+			return nil
+		}
+		item, err := items.ReadValue()
+		fields := Fields{values: map[string]jsontext.Value{}}
+		if err != nil || item.Kind() != '{' || json.Unmarshal(item, &fields.values) != nil {
+			f.problems = append(f.problems, name+"."+notObjects)
+			if err != nil {
+				return nil
+			}
+			list = append(list, *new(T)) // Keeps the count right.
+			continue
+		}
+		value := read(&fields)
+		for _, problem := range fields.finish() {
+			f.problems = append(f.problems, fmt.Sprintf("%s.%d.%s", name, len(list), problem))
+		}
+		list = append(list, value)
+	}
+	if len(list) == 0 {
+		f.fail(name, "must contain at least 1 elements")
+	}
+	return list
 }
 
 // Object returns an object as it was sent, for a library to read.

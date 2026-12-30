@@ -2,8 +2,8 @@
 
 The replacement for `apps/api`, built in phases by
 [Plan 005](../../plans/005-rewrite-api-in-go.md). So far it has the
-schema, sign-in for staff and agents, storefront details, pricing, and order
-lists. It cannot sell yet. The NestJS API is still the working one.
+schema, sign-in for staff and agents, storefront details, pricing, voucher
+stock, and order lists. It cannot sell yet. The NestJS API is still the working one.
 
 ## Work on it
 

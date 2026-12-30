@@ -79,6 +79,6 @@ jobs:
       - name: The parts of the suite the Go service covers so far
         run: >-
           pnpm --filter @workspace/api-contract test
-          platform internal-auth agents pricing.test limits
+          platform internal-auth agents pricing.test limits inventory
         env:
           CONTRACT_TARGET: go

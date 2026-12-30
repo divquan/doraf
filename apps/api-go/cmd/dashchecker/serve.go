@@ -15,6 +15,7 @@ import (
 	"github.com/divquan/doraf/apps/api-go/internal/agents"
 	"github.com/divquan/doraf/apps/api-go/internal/catalog"
 	"github.com/divquan/doraf/apps/api-go/internal/identity"
+	"github.com/divquan/doraf/apps/api-go/internal/inventory"
 	"github.com/divquan/doraf/apps/api-go/internal/orders"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/config"
 	"github.com/divquan/doraf/apps/api-go/internal/platform/db"
@@ -62,6 +63,7 @@ func newRouter(database *pgxpool.Pool, settings config.Config, logger *slog.Logg
 	prices := pricing.New(database)
 	prices.Routes(router, people)
 	agents.New(database, people, prices, hubtel.New(settings.Hubtel), logger, settings).Routes(router)
+	inventory.New(database, settings.Keys).Routes(router, people)
 	orders.New(database).Routes(router, people)
 	return router
 }

@@ -15,6 +15,7 @@ From the repository root:
 ```bash
 docker compose -f apps/api/compose.test.yml -p dashchecker-api-test up -d --wait
 pnpm --filter @dashchecker/api build
+pnpm --filter @dashchecker/api-go build
 pnpm --filter @workspace/api-contract test
 ```
 
@@ -44,6 +45,8 @@ needed, and calls to any other outside address are blocked.
   `<uuid:1>`; the same value always gets the same placeholder.
 - **Direct checks** for what a recording cannot show: overselling, double
   spending, rate limits, encryption formats, and secrets in the logs.
+- **Both at once.** `interop.test.ts` runs the two APIs on one database made by
+  NestJS, so it needs both built. Each must read what the other wrote.
 - **Known problems.** `testKnownProblem` marks a problem numbered in Plan 005.
   On a target that lists the number in `knownProblems`, the test must fail. Once
   the problem is fixed the run fails until the number is removed.

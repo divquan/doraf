@@ -26,38 +26,44 @@ func Fingerprint(key []byte, label, value string) []byte {
 // Equal compares two fingerprints without revealing where they differ.
 func Equal(a, b []byte) bool { return hmac.Equal(a, b) }
 
+// Every encrypted value starts with these two.
 const (
-	nonceSize = 12
-	tagSize   = 16
+	NonceSize = 12
+	TagSize   = 16
 )
 
 // Encrypt returns the nonce, the authentication tag, and then the ciphertext,
 // using AES-256-GCM. Decrypting needs the same label.
-func Encrypt(key []byte, label, value string) ([]byte, error) {
+func Encrypt[T string | []byte](key []byte, label string, value T) ([]byte, error) {
 	aead, err := newAEAD(key)
 	if err != nil {
 		return nil, err
 	}
-	nonce := make([]byte, nonceSize)
+	nonce := make([]byte, NonceSize)
 	rand.Read(nonce)
 	sealed := aead.Seal(nil, nonce, []byte(value), []byte(label))
-	split := len(sealed) - tagSize // Go puts the tag last.
+	split := len(sealed) - TagSize // Go puts the tag last.
 	packed := append(nonce, sealed[split:]...)
 	return append(packed, sealed[:split]...), nil
 }
 
 func Decrypt(key []byte, label string, packed []byte) (string, error) {
-	if len(packed) <= nonceSize+tagSize {
-		return "", errors.New("encrypted value is too short")
+	value, err := DecryptBytes(key, label, packed)
+	return string(value), err
+}
+
+// DecryptBytes is for a key inside, which the caller can clear after use.
+func DecryptBytes(key []byte, label string, packed []byte) ([]byte, error) {
+	if len(packed) <= NonceSize+TagSize {
+		return nil, errors.New("encrypted value is too short")
 	}
 	aead, err := newAEAD(key)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	nonce, rest := packed[:nonceSize], packed[nonceSize:]
-	sealed := append(append([]byte{}, rest[tagSize:]...), rest[:tagSize]...)
-	value, err := aead.Open(nil, nonce, sealed, []byte(label))
-	return string(value), err
+	nonce, rest := packed[:NonceSize], packed[NonceSize:]
+	sealed := append(append([]byte{}, rest[TagSize:]...), rest[:TagSize]...)
+	return aead.Open(nil, nonce, sealed, []byte(label))
 }
 
 func newAEAD(key []byte) (cipher.AEAD, error) {
