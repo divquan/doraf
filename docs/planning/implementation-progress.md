@@ -113,6 +113,11 @@ As of 2026-12-30:
 - Rehearsal with the image on an empty database: migrate, seed, first
   administrator, a sale, a backup, and a restore on another PostgreSQL server.
   The restored vouchers were readable with the saved keys only.
+- Web apps: rebuilt on one [design system](../design/design-system.md). On the
+  production builds, a scripted browser went through buying, code recovery,
+  agent sign-up, store setup, withdrawing, inventory, prices, refunds, payouts,
+  and operator passkeys, on desktop and phone sizes. Paystack's own payment
+  window was not part of it.
 - Not done, because they need a server and provider accounts: the live
   deployment, the Paystack sandbox run, and the 24-hour soak.
 
