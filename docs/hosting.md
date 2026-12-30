@@ -1,6 +1,7 @@
 # Hosting Dashchecker
 
-Status: Proposed. Nothing is deployed yet.
+Status: Proposed. The API and its database are not deployed yet. The three web
+apps already build on the owner's Vercel account, and need the API's address.
 Last updated: 2026-12-30
 
 This page is for the person who will host Dashchecker. It says what runs, how it
@@ -36,11 +37,16 @@ flowchart LR
 
 ## Recommended setup
 
-| Part           | Where                                                               | Why                                                                                                      |
-| -------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| API            | One small always-on Linux server with Docker                        | Decided in [ADR-0016](decisions/ADR-0016-run-the-api-as-one-small-go-service.md). `compose.yml` is ready |
-| PostgreSQL     | Supabase Pro, in the region nearest to the server                   | Backups are handled. The API must be close to it, because one purchase makes several round trips         |
-| Three web apps | A Next.js host such as Vercel, on a plan that allows commercial use | Nothing to add to the code, and it can serve a wildcard domain                                           |
+| Part           | Where                                             | Why                                                                                                      |
+| -------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| API            | One small always-on Linux server with Docker      | Decided in [ADR-0016](decisions/ADR-0016-run-the-api-as-one-small-go-service.md). `compose.yml` is ready |
+| PostgreSQL     | Supabase Pro, in the region nearest to the server | Backups are handled. The API must be close to it, because one purchase makes several round trips         |
+| Three web apps | Vercel                                            | The three projects exist there and build every push. It can serve a wildcard domain                      |
+
+So the work is mostly the server, the database, the domain, and the settings.
+Vercel's free plan does not allow commercial use. Set the region of its functions
+near the API too. Merging to `main` updates the production deployments, so have the API
+ready first, or turn that off.
 
 **The other option is one server for everything**, with 2 CPUs and 4 GB of
 memory. It has a single bill, but more work and more to look after:
