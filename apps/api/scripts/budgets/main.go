@@ -45,7 +45,7 @@ func main() {
 
 func run() error {
 	if len(os.Args) < 2 {
-		if _, err := docker("build", "--quiet", "--tag", image, "."); err != nil {
+		if _, err := docker("build", "--quiet", "--tag", image, "--file", "Dockerfile", "../.."); err != nil {
 			return err
 		}
 	} else if _, err := docker("tag", os.Args[1], image); err != nil {

@@ -99,7 +99,14 @@ domain, so changing it later means enrolling all staff again.
 
 The API's settings, and the exact commands to install it, are in the
 [API README](../apps/api/README.md#run-it-on-a-server). It refuses to start with a
-wrong setting, and lists everything that is wrong at once. For the example domain:
+wrong setting, and lists everything that is wrong at once.
+
+If your host builds the image from GitHub, give it the Dockerfile
+`apps/api/Dockerfile`, port `8080`, and the health check `/health/ready`. The build
+starts at the root of the repository. Run `migrate` and `seed` on the database
+before the first deployment, because the API does not start without its tables.
+
+For the example domain:
 
 ```ini
 APP_ENV=production
