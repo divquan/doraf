@@ -1,0 +1,8 @@
+# The build starts at the root of the repository, so paths do too.
+*
+!apps/api/go.mod
+!apps/api/go.sum
+!apps/api/cmd
+!apps/api/internal
+!apps/api/migrations
+**/*_test.go

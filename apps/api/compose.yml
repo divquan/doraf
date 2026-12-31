@@ -2,7 +2,9 @@
 services:
   api:
     image: ${DASHCHECKER_IMAGE:-dashchecker-api}
-    build: .
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
     restart: unless-stopped
     env_file: api.env
     environment:

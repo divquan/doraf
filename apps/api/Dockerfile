@@ -1,13 +1,14 @@
 # syntax=docker/dockerfile:1.7
 # One static binary and the certificate authorities it trusts. Nothing else.
-FROM golang:1.27-alpine AS build
+# Build it from the root of the repository, which is where hosts start:
+#   docker build -f apps/api/Dockerfile .
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 WORKDIR /src
-COPY go.mod go.sum ./
-COPY cmd ./cmd
-COPY internal ./internal
-COPY migrations ./migrations
+COPY apps/api/ ./
+# Go compiles for the other processor itself, which is faster than emulating it.
+ARG TARGETOS TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-  CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/dashchecker ./cmd/dashchecker
+  CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/dashchecker ./cmd/dashchecker
 RUN mkdir /out/data
 
 FROM scratch
