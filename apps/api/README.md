@@ -60,6 +60,11 @@ one of these names:
 Alerts are log lines with the message `alert`. Set the two alert settings below
 to get them by email too. The template in Loops gets `problem` and `reference`.
 
+When an SMS code does not arrive, search the logs for `hubtel`. A code that
+Hubtel refused is an error with Hubtel's own message. One that it accepted is
+`verification code sent` or `recovery code sent`, with an answer that Hubtel can
+use to trace it. Codes, vouchers, and phone numbers are removed first.
+
 ## Settings
 
 Any setting can come from a file instead: `NAME_FILE=/path` replaces `NAME`. The
