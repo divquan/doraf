@@ -120,10 +120,13 @@ func (s *Service) sendCode(ctx context.Context, order recoverydb.FindOrderRow, c
 		s.logger.Info("development verification code", "challenge", challengeID, "code", code)
 		return nil
 	}
-	if err := s.sms.SendCode(ctx, phone, code, s.settings.Agents.OTPTTL); err != nil {
+	answer, err := s.sms.SendCode(ctx, phone, code, s.settings.Agents.OTPTTL)
+	if err != nil {
 		// Telling the caller would also tell them that the order exists.
 		s.logger.Error("recovery code not sent", "challenge", challengeID, "error", err.Error())
+		return nil
 	}
+	s.logger.Info("recovery code sent", "challenge", challengeID, "hubtel", answer)
 	return nil
 }
 

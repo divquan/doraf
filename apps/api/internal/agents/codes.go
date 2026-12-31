@@ -142,9 +142,13 @@ func (s *Service) sendCode(w http.ResponseWriter, r *http.Request, purpose strin
 		s.logger.Info("development verification code", slog.String("phone", to.Mask), slog.String("code", code))
 		return httpx.JSON(w, http.StatusCreated, sent)
 	}
-	if err := s.sms.SendCode(ctx, to.Number, code, s.config.Agents.OTPTTL); err != nil {
+	answer, err := s.sms.SendCode(ctx, to.Number, code, s.config.Agents.OTPTTL)
+	if err != nil {
 		return httpx.Unavailable("The verification code could not be sent. Try again.", err)
 	}
+	// Hubtel can say why a message that it accepted never arrived.
+	s.logger.Info("verification code sent", "purpose", purpose, "phone", to.Mask,
+		"hubtel", answer, "requestId", httpx.RequestID(ctx))
 	return httpx.JSON(w, http.StatusCreated, sent)
 }
 
