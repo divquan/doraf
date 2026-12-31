@@ -12,6 +12,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 RUN mkdir /out/data
 
 FROM scratch
+# Links the image to this repository on GitHub.
+LABEL org.opencontainers.image.source=https://github.com/divquan/doraf
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/dashchecker /dashchecker
 # HTTPS certificates are the only thing the service keeps on disk.
