@@ -1,0 +1,28 @@
+name: relay-deploy
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+    inputs:
+      relay_deployment_id:
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: relay-deploy
+        uses: divquan/relay-deploy@v1
+        with:
+          relay-api-url: ${{ secrets.RELAY_API_URL }}
+          relay-deploy-key: ${{ secrets.RELAY_DEPLOY_KEY }}
+          relay-deployment-id: ${{ github.event.inputs.relay_deployment_id }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+          dockerfile: 'apps/api/Dockerfile'
