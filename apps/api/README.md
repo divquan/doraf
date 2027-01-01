@@ -155,6 +155,13 @@ Linux capabilities, and no root user.
    docker compose run --rm api bootstrap-admin "Full Name"
    ```
 
+`migrate`, `seed`, and `bootstrap-admin` need only `DATABASE_URL`, so they also run
+from any computer with Docker, whoever hosts the API:
+
+```bash
+docker run --rm -e DATABASE_URL='postgresql://...' <image> bootstrap-admin "Full Name"
+```
+
 Run `migrate` before starting each new version. `serve` refuses to start on an
 older schema.
 

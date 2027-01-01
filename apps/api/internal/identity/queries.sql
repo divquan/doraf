@@ -47,11 +47,13 @@ VALUES (sqlc.arg(internal_user_id), sqlc.narg(created_by), sqlc.arg(token_finger
   sqlc.arg(expires_at));
 
 -- name: GetEnrollment :one
+-- Only the first administrator, whom nobody invited, can have a plain hash.
 SELECT t.id AS token_id, u.id AS user_id, u.display_name
 FROM internal_enrollment_token t
 JOIN internal_user u ON u.id = t.internal_user_id
-WHERE t.token_fingerprint = $1 AND t.consumed_at IS NULL AND t.expires_at > now()
-  AND u.status = 'ACTIVE';
+WHERE (t.token_fingerprint = sqlc.arg(fingerprint) OR
+    t.created_by_internal_user_id IS NULL AND t.token_fingerprint = sqlc.arg(bootstrap_hash))
+  AND t.consumed_at IS NULL AND t.expires_at > now() AND u.status = 'ACTIVE';
 
 -- name: ListPasskeys :many
 SELECT credential_id AS id, transports

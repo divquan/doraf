@@ -274,9 +274,15 @@ const getEnrollment = `-- name: GetEnrollment :one
 SELECT t.id AS token_id, u.id AS user_id, u.display_name
 FROM internal_enrollment_token t
 JOIN internal_user u ON u.id = t.internal_user_id
-WHERE t.token_fingerprint = $1 AND t.consumed_at IS NULL AND t.expires_at > now()
-  AND u.status = 'ACTIVE'
+WHERE (t.token_fingerprint = $1 OR
+    t.created_by_internal_user_id IS NULL AND t.token_fingerprint = $2)
+  AND t.consumed_at IS NULL AND t.expires_at > now() AND u.status = 'ACTIVE'
 `
+
+type GetEnrollmentParams struct {
+	Fingerprint   []byte `json:"fingerprint"`
+	BootstrapHash []byte `json:"bootstrapHash"`
+}
 
 type GetEnrollmentRow struct {
 	TokenID     string `json:"tokenId"`
@@ -284,8 +290,9 @@ type GetEnrollmentRow struct {
 	DisplayName string `json:"displayName"`
 }
 
-func (q *Queries) GetEnrollment(ctx context.Context, tokenFingerprint []byte) (GetEnrollmentRow, error) {
-	row := q.db.QueryRow(ctx, getEnrollment, tokenFingerprint)
+// Only the first administrator, whom nobody invited, can have a plain hash.
+func (q *Queries) GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error) {
+	row := q.db.QueryRow(ctx, getEnrollment, arg.Fingerprint, arg.BootstrapHash)
 	var i GetEnrollmentRow
 	err := row.Scan(&i.TokenID, &i.UserID, &i.DisplayName)
 	return i, err
