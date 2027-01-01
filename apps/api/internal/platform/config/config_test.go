@@ -160,8 +160,15 @@ func TestMigrationsPreferTheDirectConnection(t *testing.T) {
 	if got, err := LoadMigrationURL(lookup); err != nil || string(got) != settings["DATABASE_URL"] {
 		t.Errorf("got %q, %v", string(got), err)
 	}
+	if got, err := Load(lookup); err != nil || got.MigrationURL != got.DatabaseURL {
+		t.Errorf("got %q, %v", string(got.MigrationURL), err)
+	}
 	settings["DIRECT_URL"] = "postgresql://migrator@db.example.com/app"
 	if got, err := LoadMigrationURL(lookup); err != nil || string(got) != settings["DIRECT_URL"] {
 		t.Errorf("got %q, %v", string(got), err)
+	}
+	if got, err := Load(lookup); err != nil || string(got.MigrationURL) != settings["DIRECT_URL"] ||
+		string(got.DatabaseURL) != settings["DATABASE_URL"] {
+		t.Errorf("got %q and %q, %v", string(got.DatabaseURL), string(got.MigrationURL), err)
 	}
 }

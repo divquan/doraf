@@ -41,6 +41,11 @@ func Up(ctx context.Context, connection *pgx.Conn, files fs.FS) ([]string, error
 			if _, err := tx.Exec(ctx, createTable); err != nil {
 				return err
 			}
+			// The previous version is still selling. Everyone who needs a table
+			// queues behind a migration that waits for it, so do not wait long.
+			if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '5s'"); err != nil {
+				return err
+			}
 			done, err := recorded(ctx, tx)
 			if err != nil {
 				return err
@@ -70,8 +75,12 @@ type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-// ErrPending means the database is older than this binary.
-var ErrPending = errors.New("the database is missing migrations; run \"dashchecker migrate\"")
+var (
+	// ErrEmpty means the database was never set up, or the address is wrong.
+	ErrEmpty = errors.New("the database has no tables; check its address, and run \"dashchecker migrate\" and \"dashchecker seed\" if it is new")
+	// ErrPending means the database is older than this binary.
+	ErrPending = errors.New("the database is missing migrations; run \"dashchecker migrate\"")
+)
 
 // Check returns an error unless every migration has been applied unchanged.
 func Check(ctx context.Context, database querier, files fs.FS) error {
@@ -88,7 +97,7 @@ func Check(ctx context.Context, database querier, files fs.FS) error {
 		return err
 	}
 	if !exists {
-		return ErrPending
+		return ErrEmpty
 	}
 	done, err := recorded(ctx, database)
 	if err != nil {

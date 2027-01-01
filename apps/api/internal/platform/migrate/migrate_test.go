@@ -41,7 +41,7 @@ func files(contents ...string) fstest.MapFS {
 
 func TestAppliesTheRealMigrationsOnceUnderCompetition(t *testing.T) {
 	open := connect(t)
-	if err := migrate.Check(t.Context(), open(), migrations.Files); !errors.Is(err, migrate.ErrPending) {
+	if err := migrate.Check(t.Context(), open(), migrations.Files); !errors.Is(err, migrate.ErrEmpty) {
 		t.Errorf("an empty database passed the check: %v", err)
 	}
 	connections := []*pgx.Conn{open(), open(), open()}
@@ -93,5 +93,31 @@ func TestNoticesAnEditedMigration(t *testing.T) {
 	}
 	if err := migrate.Check(t.Context(), connection, edited); err == nil || errors.Is(err, migrate.ErrPending) {
 		t.Errorf("the check missed an edited migration: %v", err)
+	}
+}
+
+func TestGivesUpWhenTheTableStaysBusy(t *testing.T) {
+	t.Parallel()
+	open := connect(t)
+	connection := open()
+	if _, err := migrate.Up(t.Context(), connection, files("CREATE TABLE first ()")); err != nil {
+		t.Fatal(err)
+	}
+	busy, err := open().Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := busy.Exec(t.Context(), "LOCK TABLE first IN ACCESS SHARE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	both := files("CREATE TABLE first ()", "ALTER TABLE first ADD name text")
+	if applied, err := migrate.Up(t.Context(), connection, both); err == nil || len(applied) != 0 {
+		t.Errorf("got %v, %v", applied, err)
+	}
+	if err := busy.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if applied, err := migrate.Up(t.Context(), connection, both); err != nil || len(applied) != 1 {
+		t.Errorf("got %v, %v", applied, err)
 	}
 }

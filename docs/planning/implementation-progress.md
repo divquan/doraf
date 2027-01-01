@@ -58,6 +58,9 @@ rehearsed with the real image.
 selected agents, and take the unsold vouchers of a batch off sale
 ([ADR-0018](../decisions/ADR-0018-test-batches-and-batch-removal.md)).
 
+**Releases:** a new version updates the database itself when it starts
+([ADR-0019](../decisions/ADR-0019-update-the-database-at-startup.md)).
+
 **Next slice:** put it on a server and complete the sandbox run in the
 [deployment to-do](deployment-todo.md).
 

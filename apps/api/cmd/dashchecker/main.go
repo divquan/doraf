@@ -26,7 +26,7 @@ import (
 
 const usage = `Usage: dashchecker <command>
 
-  serve                   run the API
+  serve                   update the database if needed, and run the API
   migrate                 bring the database schema up to date
   seed                    create the products
   bootstrap-admin <name>  invite the first administrator
@@ -116,6 +116,10 @@ func withConnection(ctx context.Context, work func(*pgx.Conn) error) error {
 	if err != nil {
 		return err
 	}
+	return connected(ctx, url, work)
+}
+
+func connected(ctx context.Context, url config.Secret, work func(*pgx.Conn) error) error {
 	connection, err := pgx.Connect(ctx, string(url))
 	if err != nil {
 		return err

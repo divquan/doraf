@@ -105,6 +105,7 @@ If your host builds the image from GitHub, give it the Dockerfile
 `apps/api/Dockerfile`, port `8080`, and the health check `/health/ready`. The build
 starts at the root of the repository. Run `migrate` and `seed` on the database
 before the first deployment, because the API does not start without its tables.
+Later versions update the database themselves when they start.
 
 For the example domain:
 
@@ -154,8 +155,8 @@ Whoever controls the server can read all of it. So:
 - **Health:** watch `https://api.dashchecker.example/health/ready` with an outside
   monitor. When the server is down, nobody can buy.
 - **Problems:** look for the message `alert` in the API's logs every day.
-- **New version:** back up, build the image, run `migrate`, and start it. That
-  interrupts the service for about a second.
+- **New version:** back up, build the image, and start it. It updates the database
+  itself. That interrupts the service for about a second.
 - **Backups:** daily, with a test restore before launch and regularly after it.
 - **Server:** security updates, and a firewall that opens only 80, 443, and SSH.
 
