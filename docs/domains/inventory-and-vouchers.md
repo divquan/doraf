@@ -1,7 +1,7 @@
 # Inventory and vouchers
 
 Status: Discovery  
-Last updated: 2026-07-30
+Last updated: 2027-01-01
 
 ## Responsibilities
 
@@ -120,6 +120,25 @@ purpose-separated keyed HMAC-SHA-256 fingerprints; fingerprint and encryption
 keys remain separate. Plaintext data keys are wiped from the importer after
 use.
 
+## Test batches and removal
+
+[ADR-0018](../decisions/ADR-0018-test-batches-and-batch-removal.md) decides both.
+
+An Administrator can mark a batch as a test batch, when adding it or later, and
+selects the agents who can sell it.
+
+- Agents who are not selected never sell a voucher from a test batch.
+- A selected agent sells only test vouchers of that checker product, from the
+  batches they are selected for. When those run out their store is sold out. It
+  never falls back to real stock.
+- A test batch never becomes real stock.
+
+An Administrator can take a batch off sale. Its available vouchers become `VOID`.
+Vouchers reserved by then are sold if the buyer pays, and become `VOID` if not.
+Removing a test batch ends the test for its agents.
+
+Stock totals count available test vouchers separately, as `test`.
+
 ## Required invariants
 
 - An inventory item belongs to exactly one checker product.
@@ -127,6 +146,7 @@ use.
 - An order line receives exactly the quantity of vouchers it purchased.
 - Only available inventory can be reserved.
 - Only the reserving order can convert its reservation to sold.
+- A voucher from a test batch is sold only through an agent selected for it.
 - Sold inventory cannot become available again through an ordinary operator
   action.
 - Product counts can be reconciled from item-level state transitions.

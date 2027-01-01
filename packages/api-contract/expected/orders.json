@@ -68,10 +68,10 @@
   "payment request": {
     "path": "/transaction/initialize",
     "body": {
+      "currency": "GHS",
       "reference": "<payment:1>",
       "email": "233241234567@guests.contract.test",
-      "amount": "3000",
-      "currency": "GHS"
+      "amount": "3000"
     }
   },
   "checkout repeated with the same key": {
@@ -1743,13 +1743,6 @@
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
-      "total": {
-        "orderCount": 5,
-        "unitsSold": 6,
-        "agentProfitMinor": "3000",
-        "platformProfitMinor": "6000",
-        "retailTotalMinor": "9000"
-      },
       "today": {
         "orderCount": 0,
         "unitsSold": 0,
@@ -1763,6 +1756,13 @@
         "agentProfitMinor": "0",
         "platformProfitMinor": "0",
         "retailTotalMinor": "0"
+      },
+      "total": {
+        "orderCount": 5,
+        "unitsSold": 6,
+        "agentProfitMinor": "3000",
+        "platformProfitMinor": "6000",
+        "retailTotalMinor": "9000"
       }
     }
   },
@@ -1783,6 +1783,7 @@
           "counts": {
             "total": 0,
             "available": 0,
+            "test": 0,
             "reserved": 0,
             "sold": 0,
             "quarantined": 0,
@@ -1799,6 +1800,7 @@
           "counts": {
             "total": 13,
             "available": 5,
+            "test": 0,
             "reserved": 2,
             "sold": 6,
             "quarantined": 0,
@@ -1815,6 +1817,7 @@
           "counts": {
             "total": 1,
             "available": 1,
+            "test": 0,
             "reserved": 0,
             "sold": 0,
             "quarantined": 0,
@@ -1840,6 +1843,8 @@
           "sourceRowCount": 5,
           "acceptedRowCount": 5,
           "importedAt": "<time>",
+          "isTest": false,
+          "removedAt": null,
           "uploader": {
             "displayName": "Contract Administrator"
           }
@@ -1859,6 +1864,8 @@
           "sourceRowCount": 1,
           "acceptedRowCount": 1,
           "importedAt": "<time>",
+          "isTest": false,
+          "removedAt": null,
           "uploader": {
             "displayName": "Contract Administrator"
           }
@@ -1878,6 +1885,8 @@
           "sourceRowCount": 8,
           "acceptedRowCount": 8,
           "importedAt": "<time>",
+          "isTest": false,
+          "removedAt": null,
           "uploader": {
             "displayName": "Contract Administrator"
           }

@@ -1,7 +1,7 @@
 # MVP implementation progress
 
 Status: Active tracker  
-Last updated: 2026-12-30
+Last updated: 2027-01-01
 
 This document records implementation state only. It does not redefine the MVP
 or duplicate its delivery plan. Requirements remain in
@@ -53,6 +53,10 @@ their registered number, administrators got manual payouts
 ([ADR-0017](../decisions/ADR-0017-administrator-started-manual-payouts.md)), and
 the admin app got a Refunds page. A deployment, a backup, and a restore were
 rehearsed with the real image.
+
+**Test batches and removal:** administrators can keep a batch for testing through
+selected agents, and take the unsold vouchers of a batch off sale
+([ADR-0018](../decisions/ADR-0018-test-batches-and-batch-removal.md)).
 
 **Next slice:** put it on a server and complete the sandbox run in the
 [deployment to-do](deployment-todo.md).

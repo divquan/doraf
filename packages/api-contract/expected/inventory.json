@@ -353,6 +353,7 @@
           "counts": {
             "total": 0,
             "available": 0,
+            "test": 0,
             "reserved": 0,
             "sold": 0,
             "quarantined": 0,
@@ -369,6 +370,7 @@
           "counts": {
             "total": 2,
             "available": 2,
+            "test": 0,
             "reserved": 0,
             "sold": 0,
             "quarantined": 0,
@@ -385,6 +387,7 @@
           "counts": {
             "total": 0,
             "available": 0,
+            "test": 0,
             "reserved": 0,
             "sold": 0,
             "quarantined": 0,
@@ -410,6 +413,8 @@
           "sourceRowCount": 2,
           "acceptedRowCount": 2,
           "importedAt": "<time>",
+          "isTest": false,
+          "removedAt": null,
           "uploader": {
             "displayName": "Contract Administrator"
           }
@@ -452,9 +457,12 @@
       "sourceRowCount": 2,
       "acceptedRowCount": 2,
       "importedAt": "<time>",
+      "isTest": false,
+      "removedAt": null,
       "uploader": {
         "displayName": "Contract Administrator"
       },
+      "testAgents": [],
       "vouchers": [
         {
           "id": "<uuid:3>",

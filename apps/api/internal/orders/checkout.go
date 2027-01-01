@@ -193,7 +193,7 @@ func (s *Service) place(
 	if err != nil {
 		return none, err
 	}
-	vouchers, err := s.take(ctx, tx, buying.ProductID, order.Quantity)
+	vouchers, err := s.take(ctx, tx, buying.ProductID, shop.ID, order.Quantity)
 	if err != nil {
 		return none, err
 	}
@@ -258,10 +258,12 @@ func newReference(prefix string, bytes int) string {
 	return prefix + hex.EncodeToString(random)
 }
 
-// take gets vouchers from stock. When that runs out, it first puts back the
+// take gets vouchers that the agent can sell. When that runs out, it first puts back the
 // ones held for payments that never opened.
-func (s *Service) take(ctx context.Context, tx pgx.Tx, productID string, quantity int32) ([]string, error) {
-	vouchers, err := inventory.Take(ctx, tx, productID, quantity)
+func (s *Service) take(
+	ctx context.Context, tx pgx.Tx, productID, agentID string, quantity int32,
+) ([]string, error) {
+	vouchers, err := inventory.Take(ctx, tx, productID, agentID, quantity)
 	if !errors.Is(err, inventory.ErrShort) {
 		return vouchers, err
 	}
@@ -274,7 +276,7 @@ func (s *Service) take(ctx context.Context, tx pgx.Tx, productID string, quantit
 			return nil, err
 		}
 	}
-	return inventory.Take(ctx, tx, productID, quantity)
+	return inventory.Take(ctx, tx, productID, agentID, quantity)
 }
 
 func stockError(err error) error {
@@ -344,7 +346,7 @@ func (s *Service) addPayment(
 	if err != nil {
 		return nil, err
 	}
-	vouchers, err := s.take(ctx, tx, order.ProductID, order.Quantity)
+	vouchers, err := s.take(ctx, tx, order.ProductID, order.AgentID, order.Quantity)
 	if err != nil {
 		return nil, err
 	}

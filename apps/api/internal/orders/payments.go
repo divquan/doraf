@@ -311,7 +311,7 @@ func (s *Service) fulfill(
 	}
 	fresh := len(vouchers) == 0
 	if fresh {
-		vouchers, err = s.take(ctx, tx, order.ProductID, order.Quantity)
+		vouchers, err = s.take(ctx, tx, order.ProductID, order.AgentID, order.Quantity)
 	}
 	if errors.Is(err, inventory.ErrShort) {
 		return errors.Join(

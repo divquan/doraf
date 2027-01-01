@@ -247,7 +247,8 @@ export class World {
   async importVouchers(
     administrator: Administrator,
     productId: string,
-    count: number
+    count: number,
+    testAgents?: Agent[]
   ): Promise<string> {
     const entries = Array.from({ length: count }, () => {
       this.vouchers += 1
@@ -269,6 +270,7 @@ export class World {
           acquisitionDate: "2026-01-15",
           unitAcquisitionCostMinor: "800",
           reason: "Contract suite",
+          testAgentIds: testAgents?.map(({ id }) => id),
           entries,
         },
         { token: administrator.token }

@@ -24,6 +24,7 @@ architecture, security, money movement, or operations.
   supersedes parts of ADR-0004, 0005, 0006, 0010, and 0012
 - [ADR-0017: Administrator-started manual payouts](ADR-0017-administrator-started-manual-payouts.md);
   extends ADR-0014
+- [ADR-0018: Test batches and batch removal](ADR-0018-test-batches-and-batch-removal.md)
 
 ## Status values
 

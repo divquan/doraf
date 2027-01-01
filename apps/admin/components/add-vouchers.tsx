@@ -8,6 +8,7 @@ import { Cancel01Icon, PlusSignIcon } from "@hugeicons/core-free-icons"
 import { Alert } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
 import { Card, Section } from "@workspace/ui/components/card"
+import { Checkbox } from "@workspace/ui/components/checkbox"
 import {
   Field,
   FieldDescription,
@@ -25,6 +26,9 @@ import { Steps } from "@workspace/ui/components/steps"
 import { count, dateOnly, money, parseCedis } from "@workspace/ui/lib/format"
 import { messageOf, send } from "@workspace/ui/lib/request"
 import { useLeaveWarning } from "@workspace/ui/lib/use-leave-warning"
+
+import { type AgentChoice, TestAgents } from "@/components/test-agents"
+import { namesOf } from "@/lib/labels"
 
 interface Entry {
   key: number
@@ -64,14 +68,18 @@ const empty = {
 
 /** Enter a batch, have it checked, look it over, and add it as a whole. */
 export function AddVouchers({
+  agents,
   products,
 }: {
+  agents: AgentChoice[]
   products: Array<{ id: string; name: string }>
 }) {
   const router = useRouter()
   const nextKey = useRef(2)
   const [productId, setProductId] = useState(products[0]?.id ?? "")
   const [source, setSource] = useState(empty)
+  const [isTest, setIsTest] = useState(false)
+  const [testAgentIds, setTestAgentIds] = useState<string[]>([])
   const [entries, setEntries] = useState<Entry[]>([
     { key: 1, serialNumber: "", pin: "" },
   ])
@@ -83,6 +91,7 @@ export function AddVouchers({
 
   const cost = parseCedis(source.cost)
   const product = products.find((candidate) => candidate.id === productId)
+  const testAgents = agents.filter(({ id }) => testAgentIds.includes(id))
   const typed = entries.some((entry) => entry.serialNumber || entry.pin)
   useLeaveWarning(typed && step !== "done")
 
@@ -93,6 +102,7 @@ export function AddVouchers({
     source.vendorReference.trim() !== "" &&
     source.acquisitionDate !== "" &&
     source.reason.trim().length >= 5 &&
+    (!isTest || testAgentIds.length > 0) &&
     entries.every((entry) => entry.serialNumber.trim() && entry.pin.trim())
 
   const vouchers = entries.map((entry) => ({
@@ -149,6 +159,7 @@ export function AddVouchers({
             acquisitionDate: source.acquisitionDate,
             unitAcquisitionCostMinor: String(cost),
             reason: source.reason.trim(),
+            ...(isTest ? { testAgentIds } : {}),
             entries: vouchers,
           },
         }
@@ -165,8 +176,11 @@ export function AddVouchers({
     return (
       <Card>
         <Alert title={`${count(added, "voucher")} added`} variant="success">
-          {product?.name} is in stock. The serial numbers and PINs are stored
-          encrypted, and are not shown here again.
+          {isTest
+            ? `${namesOf(testAgents)} can now sell them for testing.`
+            : `${product?.name} is in stock.`}{" "}
+          The serial numbers and PINs are stored encrypted, and are not shown
+          here again.
         </Alert>
         <div className="flex flex-wrap gap-2">
           <Button render={<Link href="/inventory" />}>Back to inventory</Button>
@@ -197,6 +211,11 @@ export function AddVouchers({
             <Detail label="Vouchers">
               {vouchers.length.toLocaleString("en-US")}
             </Detail>
+            {isTest ? (
+              <Detail label="For testing, sold only by">
+                {namesOf(testAgents)}
+              </Detail>
+            ) : null}
             <Detail label="Supplier">{source.vendorName}</Detail>
             <Detail label="Reference">{source.vendorReference}</Detail>
             <Detail label="Bought on">
@@ -211,8 +230,11 @@ export function AddVouchers({
             </Detail>
           </DetailList>
           <p className="text-pretty text-muted-foreground">
-            Every voucher passed the check. They go on sale as soon as you add
-            them, and cannot be taken out again.
+            Every voucher passed the check.{" "}
+            {isTest
+              ? `As soon as you add them, buyers in the chosen ${testAgents.length === 1 ? "store" : "stores"} pay as usual and get these vouchers, and no normal ones of this checker. They can never become normal stock.`
+              : "They go on sale in every store as soon as you add them."}{" "}
+            You can take the unsold ones off sale later.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={add} pending={pending}>
@@ -292,6 +314,25 @@ export function AddVouchers({
                 </FieldDescription>
               </Field>
             </div>
+          </Card>
+        </Section>
+
+        <Section title="Testing">
+          <Card>
+            <Checkbox
+              checked={isTest}
+              detail="Made-up vouchers that only the agents you choose can sell."
+              onChange={(event) => setIsTest(event.target.checked)}
+            >
+              These vouchers are for testing
+            </Checkbox>
+            {isTest ? (
+              <TestAgents
+                agents={agents}
+                chosen={testAgentIds}
+                onChange={setTestAgentIds}
+              />
+            ) : null}
           </Card>
         </Section>
 

@@ -9,7 +9,8 @@ Last updated: 2026-07-30
 
 An Administrator can:
 
-- upload and manage centrally owned PIN inventory,
+- upload and manage centrally owned PIN inventory, including test batches and
+  taking a batch off sale,
 - review and act on withdrawal requests,
 - issue refunds or replacements when the relevant policy permits them,
 - suspend and restore agent accounts,

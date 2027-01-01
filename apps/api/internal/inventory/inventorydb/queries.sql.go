@@ -21,11 +21,26 @@ func (q *Queries) ConsumeReservation(ctx context.Context, orderID string) error 
 }
 
 const countAvailable = `-- name: CountAvailable :one
-SELECT count(*) FROM voucher WHERE product_id = $1 AND availability = 'AVAILABLE'
+SELECT count(*) FROM voucher v
+JOIN inventory_batch b ON b.id = v.batch_id
+WHERE v.product_id = $1 AND v.availability = 'AVAILABLE'
+  AND b.is_test = EXISTS (
+    SELECT FROM inventory_batch_agent s JOIN inventory_batch t ON t.id = s.batch_id
+    WHERE s.agent_id = $2 AND t.product_id = $1
+      AND t.removed_at IS NULL)
+  AND (NOT b.is_test OR EXISTS (
+    SELECT FROM inventory_batch_agent s
+    WHERE s.batch_id = b.id AND s.agent_id = $2))
 `
 
-func (q *Queries) CountAvailable(ctx context.Context, productID string) (int64, error) {
-	row := q.db.QueryRow(ctx, countAvailable, productID)
+type CountAvailableParams struct {
+	ProductID string `json:"productId"`
+	AgentID   string `json:"agentId"`
+}
+
+// Counts what LockVouchersToSell can choose from.
+func (q *Queries) CountAvailable(ctx context.Context, arg CountAvailableParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAvailable, arg.ProductID, arg.AgentID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -98,12 +113,12 @@ const insertBatch = `-- name: InsertBatch :exec
 INSERT INTO inventory_batch (id, product_id, vendor_name, vendor_reference,
   acquisition_date, unit_acquisition_cost_minor, source_row_count,
   accepted_row_count, encrypted_data_key, kms_key_version, crypto_version,
-  uploaded_by_actor_id)
+  uploaded_by_actor_id, is_test)
 VALUES ($1, $2, $3,
   $4, $5::text::date,
   $6, $7,
   $7, $8, $9,
-  $10, $11)
+  $10, $11, $12)
 `
 
 type InsertBatchParams struct {
@@ -118,6 +133,7 @@ type InsertBatchParams struct {
 	KeyVersion               string `json:"keyVersion"`
 	CryptoVersion            int32  `json:"cryptoVersion"`
 	UploadedByActorID        string `json:"uploadedByActorId"`
+	IsTest                   bool   `json:"isTest"`
 }
 
 func (q *Queries) InsertBatch(ctx context.Context, arg InsertBatchParams) error {
@@ -133,6 +149,7 @@ func (q *Queries) InsertBatch(ctx context.Context, arg InsertBatchParams) error 
 		arg.KeyVersion,
 		arg.CryptoVersion,
 		arg.UploadedByActorID,
+		arg.IsTest,
 	)
 	return err
 }
@@ -155,6 +172,38 @@ type InsertVouchersParams struct {
 	PinKeyVersion     string    `json:"pinKeyVersion"`
 	CryptoVersion     int32     `json:"cryptoVersion"`
 	UpdatedAt         time.Time `json:"updatedAt"`
+}
+
+const listBatchAgents = `-- name: ListBatchAgents :many
+SELECT a.id, a.name FROM inventory_batch_agent s
+JOIN agent a ON a.id = s.agent_id
+WHERE s.batch_id = $1
+ORDER BY a.name, a.id
+`
+
+type ListBatchAgentsRow struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (q *Queries) ListBatchAgents(ctx context.Context, batchID string) ([]ListBatchAgentsRow, error) {
+	rows, err := q.db.Query(ctx, listBatchAgents, batchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBatchAgentsRow
+	for rows.Next() {
+		var i ListBatchAgentsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBatchVouchers = `-- name: ListBatchVouchers :many
@@ -205,7 +254,8 @@ SELECT b.id, b.product_id, p.code AS product_code, p.name AS product_name,
   b.vendor_name, b.vendor_reference,
   to_char(b.acquisition_date, 'YYYY-MM-DD')::text AS acquisition_date,
   b.unit_acquisition_cost_minor, b.currency, b.source_row_count,
-  b.accepted_row_count, b.imported_at, u.display_name AS uploader
+  b.accepted_row_count, b.imported_at, b.is_test, b.removed_at,
+  u.display_name AS uploader
 FROM inventory_batch b
 JOIN product p ON p.id = b.product_id
 LEFT JOIN internal_user u ON u.id = b.uploaded_by_actor_id
@@ -215,19 +265,21 @@ LIMIT 25
 `
 
 type ListBatchesRow struct {
-	ID                       string    `json:"id"`
-	ProductID                string    `json:"productId"`
-	ProductCode              string    `json:"productCode"`
-	ProductName              string    `json:"productName"`
-	VendorName               string    `json:"vendorName"`
-	VendorReference          string    `json:"vendorReference"`
-	AcquisitionDate          string    `json:"acquisitionDate"`
-	UnitAcquisitionCostMinor int64     `json:"unitAcquisitionCostMinor"`
-	Currency                 string    `json:"currency"`
-	SourceRowCount           int32     `json:"sourceRowCount"`
-	AcceptedRowCount         int32     `json:"acceptedRowCount"`
-	ImportedAt               time.Time `json:"importedAt"`
-	Uploader                 *string   `json:"uploader"`
+	ID                       string     `json:"id"`
+	ProductID                string     `json:"productId"`
+	ProductCode              string     `json:"productCode"`
+	ProductName              string     `json:"productName"`
+	VendorName               string     `json:"vendorName"`
+	VendorReference          string     `json:"vendorReference"`
+	AcquisitionDate          string     `json:"acquisitionDate"`
+	UnitAcquisitionCostMinor int64      `json:"unitAcquisitionCostMinor"`
+	Currency                 string     `json:"currency"`
+	SourceRowCount           int32      `json:"sourceRowCount"`
+	AcceptedRowCount         int32      `json:"acceptedRowCount"`
+	ImportedAt               time.Time  `json:"importedAt"`
+	IsTest                   bool       `json:"isTest"`
+	RemovedAt                *time.Time `json:"removedAt"`
+	Uploader                 *string    `json:"uploader"`
 }
 
 // The newest batches, or one batch.
@@ -253,6 +305,8 @@ func (q *Queries) ListBatches(ctx context.Context, id *string) ([]ListBatchesRow
 			&i.SourceRowCount,
 			&i.AcceptedRowCount,
 			&i.ImportedAt,
+			&i.IsTest,
+			&i.RemovedAt,
 			&i.Uploader,
 		); err != nil {
 			return nil, err
@@ -329,7 +383,8 @@ func (q *Queries) ListSoldVouchers(ctx context.Context, orderID string) ([]ListS
 
 const listStock = `-- name: ListStock :many
 SELECT p.id, p.code, p.name, p.status, count(v.id) AS total,
-  count(v.id) FILTER (WHERE v.availability = 'AVAILABLE') AS available,
+  count(v.id) FILTER (WHERE v.availability = 'AVAILABLE' AND NOT b.is_test) AS available,
+  count(v.id) FILTER (WHERE v.availability = 'AVAILABLE' AND b.is_test) AS test,
   count(v.id) FILTER (WHERE v.availability = 'RESERVED') AS reserved,
   count(v.id) FILTER (WHERE v.availability = 'SOLD') AS sold,
   count(v.id) FILTER (WHERE v.availability = 'QUARANTINED') AS quarantined,
@@ -338,6 +393,7 @@ SELECT p.id, p.code, p.name, p.status, count(v.id) AS total,
   count(v.id) FILTER (WHERE v.dispute_disposition = 'REFUNDED') AS refunded
 FROM product p
 LEFT JOIN voucher v ON v.product_id = p.id
+LEFT JOIN inventory_batch b ON b.id = v.batch_id
 GROUP BY p.id
 ORDER BY p.display_order, p.name
 `
@@ -349,6 +405,7 @@ type ListStockRow struct {
 	Status      string `json:"status"`
 	Total       int64  `json:"total"`
 	Available   int64  `json:"available"`
+	Test        int64  `json:"test"`
 	Reserved    int64  `json:"reserved"`
 	Sold        int64  `json:"sold"`
 	Quarantined int64  `json:"quarantined"`
@@ -357,6 +414,7 @@ type ListStockRow struct {
 	Refunded    int64  `json:"refunded"`
 }
 
+// Test vouchers that are available count as test only.
 func (q *Queries) ListStock(ctx context.Context) ([]ListStockRow, error) {
 	rows, err := q.db.Query(ctx, listStock)
 	if err != nil {
@@ -373,6 +431,7 @@ func (q *Queries) ListStock(ctx context.Context) ([]ListStockRow, error) {
 			&i.Status,
 			&i.Total,
 			&i.Available,
+			&i.Test,
 			&i.Reserved,
 			&i.Sold,
 			&i.Quarantined,
@@ -388,6 +447,22 @@ func (q *Queries) ListStock(ctx context.Context) ([]ListStockRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockBatch = `-- name: LockBatch :one
+SELECT is_test, removed_at FROM inventory_batch WHERE id = $1 FOR NO KEY UPDATE
+`
+
+type LockBatchRow struct {
+	IsTest    bool       `json:"isTest"`
+	RemovedAt *time.Time `json:"removedAt"`
+}
+
+func (q *Queries) LockBatch(ctx context.Context, id string) (LockBatchRow, error) {
+	row := q.db.QueryRow(ctx, lockBatch, id)
+	var i LockBatchRow
+	err := row.Scan(&i.IsTest, &i.RemovedAt)
+	return i, err
 }
 
 const lockReservedVouchers = `-- name: LockReservedVouchers :many
@@ -422,19 +497,30 @@ const lockVouchersToSell = `-- name: LockVouchersToSell :many
 SELECT v.id FROM voucher v
 JOIN inventory_batch b ON b.id = v.batch_id
 WHERE v.product_id = $1 AND v.availability = 'AVAILABLE'
+  AND b.is_test = EXISTS (
+    SELECT FROM inventory_batch_agent s JOIN inventory_batch t ON t.id = s.batch_id
+    WHERE s.agent_id = $2 AND t.product_id = $1
+      AND t.removed_at IS NULL)
+  AND (NOT b.is_test OR EXISTS (
+    SELECT FROM inventory_batch_agent s
+    WHERE s.batch_id = b.id AND s.agent_id = $2))
 ORDER BY b.acquisition_date, b.imported_at, v.created_at, v.id
-LIMIT $2 FOR UPDATE OF v SKIP LOCKED
+LIMIT $3 FOR UPDATE OF v SKIP LOCKED
 `
 
 type LockVouchersToSellParams struct {
 	ProductID string `json:"productId"`
-	Limit     int32  `json:"limit"`
+	AgentID   string `json:"agentId"`
+	Quantity  int32  `json:"quantity"`
 }
 
 // The oldest stock goes first. Vouchers that another transaction is taking are
 // left out, so buyers do not wait for each other.
+//
+// An agent selected for a test batch sells only test vouchers of that product
+// until the batch is removed, even when they run out. Others never sell one.
 func (q *Queries) LockVouchersToSell(ctx context.Context, arg LockVouchersToSellParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, lockVouchersToSell, arg.ProductID, arg.Limit)
+	rows, err := q.db.Query(ctx, lockVouchersToSell, arg.ProductID, arg.AgentID, arg.Quantity)
 	if err != nil {
 		return nil, err
 	}
@@ -451,6 +537,15 @@ func (q *Queries) LockVouchersToSell(ctx context.Context, arg LockVouchersToSell
 		return nil, err
 	}
 	return items, nil
+}
+
+const markBatchAsTest = `-- name: MarkBatchAsTest :exec
+UPDATE inventory_batch SET is_test = true WHERE id = $1
+`
+
+func (q *Queries) MarkBatchAsTest(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, markBatchAsTest, id)
+	return err
 }
 
 const productExists = `-- name: ProductExists :one
@@ -485,15 +580,26 @@ WITH released AS (
   UPDATE inventory_reservation SET state = 'RELEASED', version = version + 1, updated_at = now()
   WHERE payment_attempt_id = $1 AND state = 'ACTIVE'
   RETURNING id
+), batch AS (
+  SELECT b.id, b.removed_at FROM inventory_batch b
+  WHERE b.id IN (
+    SELECT v.batch_id FROM released r
+    JOIN inventory_reservation_item i ON i.reservation_id = r.id
+    JOIN voucher v ON v.id = i.voucher_id)
+  ORDER BY b.id FOR SHARE OF b
 ), freed AS (
-  UPDATE voucher v SET availability = 'AVAILABLE', version = v.version + 1, updated_at = now()
-  FROM released r JOIN inventory_reservation_item i ON i.reservation_id = r.id
-  WHERE v.id = i.voucher_id AND v.availability = 'RESERVED'
-  RETURNING v.id, r.id AS reservation_id
+  UPDATE voucher v SET
+    availability = CASE WHEN b.removed_at IS NULL THEN 'AVAILABLE' ELSE 'VOID' END::voucher_availability,
+    version = v.version + 1, updated_at = now()
+  FROM released r
+  JOIN inventory_reservation_item i ON i.reservation_id = r.id
+  CROSS JOIN batch b
+  WHERE v.id = i.voucher_id AND v.batch_id = b.id AND v.availability = 'RESERVED'
+  RETURNING v.id, v.availability, r.id AS reservation_id
 )
 INSERT INTO inventory_event (voucher_id, event_type, previous_availability,
   resulting_availability, source_type, source_id, safe_metadata)
-SELECT id, $2, 'RESERVED', 'AVAILABLE', $3,
+SELECT id, $2, 'RESERVED', availability, $3,
   $1::uuid::text, jsonb_build_object('reservationId', reservation_id)
 FROM freed
 `
@@ -504,9 +610,20 @@ type ReleaseReservationParams struct {
 	SourceType       string `json:"sourceType"`
 }
 
-// Does nothing when the payment attempt holds no vouchers any more.
+// Does nothing when the payment attempt holds no vouchers any more. Vouchers of a
+// removed batch do not go back on sale. Locking the batch makes this wait for a
+// removal in progress, which could not see these vouchers.
 func (q *Queries) ReleaseReservation(ctx context.Context, arg ReleaseReservationParams) error {
 	_, err := q.db.Exec(ctx, releaseReservation, arg.PaymentAttemptID, arg.EventType, arg.SourceType)
+	return err
+}
+
+const removeBatch = `-- name: RemoveBatch :exec
+UPDATE inventory_batch SET removed_at = now() WHERE id = $1
+`
+
+func (q *Queries) RemoveBatch(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, removeBatch, id)
 	return err
 }
 
@@ -543,6 +660,24 @@ func (q *Queries) ReserveVouchers(ctx context.Context, arg ReserveVouchersParams
 		arg.OrderID,
 	)
 	return err
+}
+
+const selectAgents = `-- name: SelectAgents :execrows
+INSERT INTO inventory_batch_agent (batch_id, agent_id)
+SELECT $1, id FROM agent WHERE id = ANY($2::uuid[])
+`
+
+type SelectAgentsParams struct {
+	BatchID  string   `json:"batchId"`
+	AgentIds []string `json:"agentIds"`
+}
+
+func (q *Queries) SelectAgents(ctx context.Context, arg SelectAgentsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, selectAgents, arg.BatchID, arg.AgentIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const sellVouchers = `-- name: SellVouchers :execrows
@@ -588,6 +723,41 @@ func (q *Queries) SellVouchers(ctx context.Context, arg SellVouchersParams) (int
 		arg.PaymentAttemptID,
 		arg.IsFresh,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unselectAgents = `-- name: UnselectAgents :exec
+DELETE FROM inventory_batch_agent WHERE batch_id = $1
+`
+
+func (q *Queries) UnselectAgents(ctx context.Context, batchID string) error {
+	_, err := q.db.Exec(ctx, unselectAgents, batchID)
+	return err
+}
+
+const voidAvailableVouchers = `-- name: VoidAvailableVouchers :execrows
+WITH voided AS (
+  UPDATE voucher SET availability = 'VOID', version = version + 1, updated_at = now()
+  WHERE batch_id = $1 AND availability = 'AVAILABLE'
+  RETURNING id
+)
+INSERT INTO inventory_event (voucher_id, event_type, previous_availability,
+  resulting_availability, source_type, source_id, actor_id)
+SELECT id, 'VOUCHER_VOIDED', 'AVAILABLE', 'VOID', 'BATCH_REMOVAL',
+  $1::uuid::text, $2::uuid
+FROM voided
+`
+
+type VoidAvailableVouchersParams struct {
+	BatchID string `json:"batchId"`
+	ActorID string `json:"actorId"`
+}
+
+func (q *Queries) VoidAvailableVouchers(ctx context.Context, arg VoidAvailableVouchersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, voidAvailableVouchers, arg.BatchID, arg.ActorID)
 	if err != nil {
 		return 0, err
 	}

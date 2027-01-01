@@ -17,6 +17,7 @@ import {
 } from "@workspace/ui/components/table"
 import { count, dateTime, money } from "@workspace/ui/lib/format"
 
+import { BatchBadges } from "@/components/batch-badges"
 import { Products } from "@/components/products"
 import { type Batch, type Inventory, type Pricing } from "@/lib/types"
 import { read } from "@/lib/workspace"
@@ -69,12 +70,15 @@ export default async function InventoryPage() {
 
 function Batches({ batches }: { batches: Batch[] }) {
   const link = (batch: Batch) => (
-    <Link
-      className="text-link font-medium focus-ring"
-      href={`/inventory/batches/${batch.id}`}
-    >
-      {batch.product.name}
-    </Link>
+    <span className="flex flex-wrap items-center gap-2">
+      <Link
+        className="text-link font-medium focus-ring"
+        href={`/inventory/batches/${batch.id}`}
+      >
+        {batch.product.name}
+      </Link>
+      <BatchBadges batch={batch} />
+    </span>
   )
   const by = (batch: Batch) => batch.uploader?.displayName ?? "Former operator"
   return (
@@ -94,7 +98,7 @@ function Batches({ batches }: { batches: Batch[] }) {
             {batches.map((batch) => (
               <TableRow key={batch.id}>
                 <TableCell>
-                  <p>{link(batch)}</p>
+                  {link(batch)}
                   <p className="text-muted-foreground tabular-nums">
                     {dateTime(batch.importedAt)}
                   </p>
