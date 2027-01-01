@@ -46,7 +46,7 @@ export default async function DashboardPage() {
   const canWithdraw =
     !suspended && BigInt(wallet.withdrawableMinor) >= SMALLEST_DEBIT
   const held = BigInt(wallet.activeHoldsMinor) > 0n
-  const outOfStock = rows
+  const notOnSale = rows
     .filter((row) => row.product.status === "UNAVAILABLE")
     .map((row) => row.product.name)
   // With no price at all the store is not set up yet, which the shell says.
@@ -60,7 +60,7 @@ export default async function DashboardPage() {
     <Page>
       <PageHeader title={`Hello, ${agent.name.split(/\s+/)[0]}`} />
 
-      {outOfStock.length > 0 || withoutPrice.length > 0 ? (
+      {notOnSale.length > 0 || withoutPrice.length > 0 ? (
         <Alert
           action={
             withoutPrice.length > 0 ? (
@@ -72,8 +72,8 @@ export default async function DashboardPage() {
           title="Not everything in your store is for sale"
           variant="warning"
         >
-          {outOfStock.length > 0 ? (
-            <p>Out of stock: {outOfStock.join(", ")}.</p>
+          {notOnSale.length > 0 ? (
+            <p>Not on sale: {notOnSale.join(", ")}.</p>
           ) : null}
           {withoutPrice.length > 0 ? (
             <p>No price yet: {withoutPrice.join(", ")}.</p>

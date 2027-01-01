@@ -4,8 +4,13 @@
 
 -- name: ListAgentPrices :many
 -- What an agent pays, may charge, and does charge. A product without a price
--- yet is left out.
-SELECT p.id, p.code, p.name, p.scope_disclosure, p.status, policy.currency,
+-- yet is left out. A product that is off sale is still on sale for an agent who
+-- is selected for a test batch of it; ListProductsOnSale has the same rule.
+SELECT p.id, p.code, p.name, p.scope_disclosure,
+  (CASE WHEN EXISTS (
+      SELECT FROM inventory_batch_agent s JOIN inventory_batch t ON t.id = s.batch_id
+      WHERE s.agent_id = $1 AND t.product_id = p.id AND t.removed_at IS NULL) THEN 'ACTIVE' ELSE p.status END)::product_status AS status,
+  policy.currency,
   COALESCE(o.base_price_minor, policy.base_price_minor)::bigint AS base_price_minor,
   COALESCE(o.maximum_retail_price_minor, policy.maximum_retail_price_minor)::bigint
     AS maximum_retail_price_minor,

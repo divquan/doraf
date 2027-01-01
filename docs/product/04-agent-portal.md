@@ -66,8 +66,11 @@ effective pricing policy.
 
 Agents see only:
 
-- `In stock`, or
-- `Unavailable`.
+- whether the checker is on sale. The portal says `Not on sale` when it is not.
+
+A checker that an Administrator has not put on sale, or has stopped selling, is
+still on sale for an agent who is selected for a test batch of it
+([ADR-0018](../decisions/ADR-0018-test-batches-and-batch-removal.md)).
 
 They do not see:
 

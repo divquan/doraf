@@ -58,9 +58,9 @@ export function PriceList({
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm">{row.product.name}</h3>
                   {row.product.status === "UNAVAILABLE" ? (
-                    <Badge variant="warning">Out of stock</Badge>
+                    <Badge variant="warning">Not on sale</Badge>
                   ) : price === null ? (
-                    <Badge variant="warning">Not for sale</Badge>
+                    <Badge variant="warning">No price yet</Badge>
                   ) : null}
                 </div>
                 <p className="text-pretty text-muted-foreground">

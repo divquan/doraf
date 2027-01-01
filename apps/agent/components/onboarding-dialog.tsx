@@ -269,9 +269,9 @@ export function OnboardingDialog({
                   <ListRow
                     aside={
                       row.product.status === "ACTIVE" ? (
-                        <Badge variant="success">In stock</Badge>
+                        <Badge variant="success">On sale</Badge>
                       ) : (
-                        <Badge variant="warning">Unavailable</Badge>
+                        <Badge variant="warning">Not on sale</Badge>
                       )
                     }
                     detail={row.product.scopeDisclosure}

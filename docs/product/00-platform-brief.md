@@ -592,7 +592,7 @@ agent's effective base-price and maximum-price range.
 
 ### PF-085 — Binary product availability
 
-Agents see a checker product as `In stock` or `Unavailable`. They do not see
+Agents see only whether a checker product is on sale for them. They do not see
 central inventory quantities, voucher values, batch information, or inventory
 cost.
 

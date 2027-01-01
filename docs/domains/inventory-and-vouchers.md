@@ -131,6 +131,8 @@ selects the agents who can sell it.
 - A selected agent sells only test vouchers of that checker product, from the
   batches they are selected for. When those run out their store is sold out. It
   never falls back to real stock.
+- A selected agent can sell it while the checker product is not on sale. For every
+  other agent the product stays off sale.
 - A test batch never becomes real stock.
 
 An Administrator can take a batch off sale. Its available vouchers become `VOID`.
