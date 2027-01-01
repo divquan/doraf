@@ -27,8 +27,9 @@ var ErrBusy = errors.New("another transaction is using what this one needs")
 //  3. payment attempt, refund, or withdrawal
 //  4. order
 //  5. reservation
-//  6. vouchers, which checkout never waits for
-//  7. wallet
+//  6. inventory batch
+//  7. vouchers, which checkout never waits for
+//  8. wallet
 func InTx[T any](ctx context.Context, pool *pgxpool.Pool, work func(pgx.Tx) (T, error)) (T, error) {
 	for attempt := 1; ; attempt++ {
 		var result T

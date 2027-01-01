@@ -87,6 +87,8 @@ export const ROUTES: Route[] = [
   both("GET /v1/admin/inventory/batches/:batchId"),
   both("POST /v1/admin/inventory/imports/preview"),
   both("POST /v1/admin/inventory/imports"),
+  both("POST /v1/admin/inventory/batches/:batchId/test-agents"),
+  both("POST /v1/admin/inventory/batches/:batchId/removal"),
 
   both("GET /v1/admin/orders"),
   both("GET /v1/admin/orders/fulfillment-exceptions"),

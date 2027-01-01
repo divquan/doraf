@@ -114,3 +114,31 @@ func TestList(t *testing.T) {
 		}
 	}
 }
+
+func TestIDs(t *testing.T) {
+	const a, b = "0b0e7c1e-0000-4000-8000-00000000000a", "0b0e7c1e-0000-4000-8000-00000000000b"
+	cases := []struct {
+		body, problem string
+		ids           []string
+	}{
+		{`{"ids":["` + b + `","` + strings.ToUpper(a) + `","` + b + `"]}`, "", []string{a, b}},
+		{`{"ids":null}`, "", nil},
+		{`{}`, "", nil},
+		{`{"ids":[]}`, "ids must contain 1 to 3 elements", nil},
+		{`{"ids":["` + strings.Repeat(a+`","`, 3) + a + `"]}`, "ids must contain 1 to 3 elements", nil},
+		{`{"ids":["nobody"]}`, "ids must be a list of UUIDs", nil},
+		{`{"ids":[null]}`, "ids must be a list of UUIDs", nil},
+		{`{"ids":"` + a + `"}`, "ids must be a list of UUIDs", nil},
+	}
+	for _, test := range cases {
+		ids, err := Body(httptest.NewRequest("POST", "/", strings.NewReader(test.body)),
+			func(f *Fields) []string { return f.OptionalIDs("ids", 3) })
+		var problem string
+		if known, ok := errors.AsType[*Error](err); ok {
+			problem = strings.Join(known.Message.([]string), ", ")
+		}
+		if problem != test.problem || !reflect.DeepEqual(ids, test.ids) {
+			t.Errorf("%s: got %q and %q", test.body, ids, problem)
+		}
+	}
+}

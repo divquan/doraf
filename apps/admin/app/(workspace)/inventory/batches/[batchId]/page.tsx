@@ -15,9 +15,11 @@ import {
 import { count, dateOnly, dateTime, money } from "@workspace/ui/lib/format"
 
 import { BackLink } from "@/components/back-link"
-import { voucherLabel } from "@/lib/labels"
-import { type BatchDetail } from "@/lib/types"
-import { read } from "@/lib/workspace"
+import { BatchActions } from "@/components/batch-actions"
+import { BatchBadges } from "@/components/batch-badges"
+import { namesOf, voucherLabel } from "@/lib/labels"
+import { type BatchDetail, type Pricing } from "@/lib/types"
+import { currentOperator, read } from "@/lib/workspace"
 
 export const metadata: Metadata = { title: "Batch" }
 
@@ -31,16 +33,59 @@ export default async function BatchPage({
   const batch = await read<BatchDetail>(
     `/admin/inventory/batches/${encodeURIComponent(batchId)}`
   )
+  const inState = (state: string) =>
+    batch.vouchers.filter(({ availability }) => availability === state).length
+  const available = inState("AVAILABLE")
+  const reserved = inState("RESERVED")
+  // A test ends by taking its batch off sale, even when everything is sold.
+  const canChange =
+    !batch.removedAt &&
+    (batch.isTest || available + reserved > 0) &&
+    (await currentOperator()).role === "ADMINISTRATOR"
+  const agents = canChange
+    ? (await read<Pricing>("/admin/products/pricing")).agents
+    : []
 
   return (
     <Page className="max-w-3xl">
       <PageHeader
+        actions={
+          canChange ? (
+            <BatchActions
+              agents={agents.map(({ id, name, phoneMask }) => ({
+                id,
+                name,
+                phoneMask,
+              }))}
+              batch={{
+                id: batch.id,
+                isTest: batch.isTest,
+                testAgentIds: batch.isTest
+                  ? batch.testAgents.map(({ id }) => id)
+                  : [],
+                available,
+                reserved,
+              }}
+            />
+          ) : undefined
+        }
         back={<BackLink href="/inventory">Inventory</BackLink>}
+        badge={<BatchBadges batch={batch} />}
         description={`${count(batch.acceptedRowCount, "voucher")} from ${batch.vendorName}`}
         title={batch.product.name}
       />
       <Card>
         <DetailList>
+          {batch.isTest ? (
+            <Detail
+              label={batch.removedAt ? "Was sold only by" : "Sold only by"}
+            >
+              {namesOf(batch.testAgents)}
+            </Detail>
+          ) : null}
+          {batch.removedAt ? (
+            <Detail label="Taken off sale">{dateTime(batch.removedAt)}</Detail>
+          ) : null}
           <Detail label="Reference">{batch.vendorReference}</Detail>
           <Detail label="Bought on">{dateOnly(batch.acquisitionDate)}</Detail>
           <Detail label="Cost each">

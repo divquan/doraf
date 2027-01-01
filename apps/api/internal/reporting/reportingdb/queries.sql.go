@@ -187,7 +187,8 @@ const listProductSales = `-- name: ListProductSales :many
 SELECT p.code AS product_code, p.name AS product_name,
   (SELECT count(*) FROM voucher_allocation a JOIN voucher v ON v.id = a.voucher_id
     WHERE v.product_id = p.id) AS sold_count,
-  (SELECT count(*) FROM voucher v WHERE v.product_id = p.id AND v.availability = 'AVAILABLE') AS available_stock
+  (SELECT count(*) FROM voucher v JOIN inventory_batch b ON b.id = v.batch_id
+    WHERE v.product_id = p.id AND v.availability = 'AVAILABLE' AND NOT b.is_test) AS available_stock
 FROM product p ORDER BY p.display_order
 `
 

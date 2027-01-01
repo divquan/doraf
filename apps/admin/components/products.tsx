@@ -35,9 +35,10 @@ interface Product {
 function stockNote(counts: StockCounts): string {
   const parts = [
     [counts.sold, "sold"],
+    [counts.test, "for testing"],
     [counts.reserved, "reserved"],
     [counts.quarantined, "quarantined"],
-    [counts.void, "void"],
+    [counts.void, "off sale"],
     [counts.replaced, "replaced"],
     [counts.refunded, "refunded"],
   ] as const

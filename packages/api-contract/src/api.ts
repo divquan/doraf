@@ -81,8 +81,9 @@ export async function startApi(options: StartOptions): Promise<RunningApi> {
       await run(binary, ["job", name], { env })
     },
     async bootstrapAdministrator(displayName) {
+      // The database is all it needs, so that is all it gets.
       const { stdout } = await run(binary, ["bootstrap-admin", displayName], {
-        env,
+        env: { ...baseEnvironment(), DATABASE_URL: options.databaseUrl },
       })
       return JSON.parse(stdout) as { userId: string; enrollmentToken: string }
     },

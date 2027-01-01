@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json/jsontext"
 	"errors"
 	"net/http"
@@ -44,7 +45,9 @@ func (s *Service) startRegistration(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	enrollment, err := s.queries.GetEnrollment(r.Context(), s.enrollmentFingerprint(body.token))
+	enrollment, err := s.queries.GetEnrollment(r.Context(), identitydb.GetEnrollmentParams{
+		Fingerprint: s.enrollmentFingerprint(body.token), BootstrapHash: bootstrapHash(body.token),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errEnrollment
 	} else if err != nil {
@@ -297,22 +300,37 @@ type Enrollment struct {
 	ExpiresAt time.Time `json:"enrollmentExpiresAt"`
 }
 
-// Bootstrap creates the first administrator, and refuses once anyone exists.
-func (s *Service) Bootstrap(ctx context.Context, name string) (Enrollment, error) {
-	return db.InTx(ctx, s.pool, func(tx pgx.Tx) (none Enrollment, err error) {
-		queries := s.queries.WithTx(tx)
+// Bootstrap creates the first administrator, and refuses once anyone exists. It
+// needs the database and no keys, so its token is stored as a plain hash. That
+// is safe because nobody can guess 256 random bits (ADR-0011).
+func Bootstrap(ctx context.Context, connection *pgx.Conn, name string, validFor time.Duration) (enrolled Enrollment, err error) {
+	err = pgx.BeginFunc(ctx, connection, func(tx pgx.Tx) error {
+		queries := identitydb.New(tx)
 		if err := queries.LockInternalUsers(ctx); err != nil {
-			return none, err
+			return err
 		}
 		if exists, err := queries.HasInternalUsers(ctx); err != nil {
-			return none, err
+			return err
 		} else if exists {
-			return none, errors.New("a member of staff already exists; ask an administrator for an invitation")
+			return errors.New("a member of staff already exists; ask an administrator for an invitation")
 		}
-		enrolled, err := s.createUser(ctx, tx, name, Administrator, nil)
-		enrolled.Role = Administrator
-		return enrolled, err
+		userID, err := queries.CreateInternalUser(ctx, identitydb.CreateInternalUserParams{
+			DisplayName: name, Role: Administrator,
+		})
+		if err != nil {
+			return err
+		}
+		enrolled = Enrollment{userID, Administrator, seal.Token(), time.Now().Add(validFor)}
+		return queries.CreateEnrollmentToken(ctx, identitydb.CreateEnrollmentTokenParams{
+			InternalUserID: userID, TokenFingerprint: bootstrapHash(enrolled.Token), ExpiresAt: enrolled.ExpiresAt,
+		})
 	})
+	return enrolled, err
+}
+
+func bootstrapHash(token string) []byte {
+	hash := sha256.Sum256([]byte("dashchecker:internal-bootstrap:v1\x00" + token))
+	return hash[:]
 }
 
 func (s *Service) createUser(ctx context.Context, tx pgx.Tx, name, role string, creator *string) (Enrollment, error) {

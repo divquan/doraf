@@ -34,6 +34,10 @@ func (s *Service) Routes(router *httpx.Router, people *identity.Service) {
 		people.Staff(s.inTurn(s.preview), identity.Administrator))
 	router.HandleUpTo(maxImportBody, "POST /v1/admin/inventory/imports",
 		people.Staff(s.inTurn(s.add), identity.Administrator))
+	router.Handle("POST /v1/admin/inventory/batches/{batchId}/test-agents",
+		people.Staff(s.restrict, identity.Administrator))
+	router.Handle("POST /v1/admin/inventory/batches/{batchId}/removal",
+		people.Staff(s.remove, identity.Administrator))
 }
 
 type staffHandler = func(http.ResponseWriter, *http.Request, identity.Staff) error
@@ -63,6 +67,7 @@ type productStock struct {
 type counts struct {
 	Total       int64 `json:"total"`
 	Available   int64 `json:"available"`
+	Test        int64 `json:"test"`
 	Reserved    int64 `json:"reserved"`
 	Sold        int64 `json:"sold"`
 	Quarantined int64 `json:"quarantined"`
@@ -72,17 +77,19 @@ type counts struct {
 }
 
 type batch struct {
-	ID               string    `json:"id"`
-	Product          product   `json:"product"`
-	VendorName       string    `json:"vendorName"`
-	VendorReference  string    `json:"vendorReference"`
-	AcquisitionDate  string    `json:"acquisitionDate"`
-	UnitCost         int64     `json:"unitAcquisitionCostMinor"`
-	Currency         string    `json:"currency"`
-	SourceRowCount   int32     `json:"sourceRowCount"`
-	AcceptedRowCount int32     `json:"acceptedRowCount"`
-	ImportedAt       time.Time `json:"importedAt"`
-	Uploader         *uploader `json:"uploader"`
+	ID               string     `json:"id"`
+	Product          product    `json:"product"`
+	VendorName       string     `json:"vendorName"`
+	VendorReference  string     `json:"vendorReference"`
+	AcquisitionDate  string     `json:"acquisitionDate"`
+	UnitCost         int64      `json:"unitAcquisitionCostMinor"`
+	Currency         string     `json:"currency"`
+	SourceRowCount   int32      `json:"sourceRowCount"`
+	AcceptedRowCount int32      `json:"acceptedRowCount"`
+	ImportedAt       time.Time  `json:"importedAt"`
+	IsTest           bool       `json:"isTest"`
+	RemovedAt        *time.Time `json:"removedAt"`
+	Uploader         *uploader  `json:"uploader"`
 }
 
 type product struct {
@@ -99,7 +106,7 @@ func toBatch(row inventorydb.ListBatchesRow) batch {
 	result := batch{
 		row.ID, product{row.ProductID, row.ProductCode, row.ProductName}, row.VendorName, row.VendorReference,
 		row.AcquisitionDate, row.UnitAcquisitionCostMinor, row.Currency,
-		row.SourceRowCount, row.AcceptedRowCount, row.ImportedAt, nil,
+		row.SourceRowCount, row.AcceptedRowCount, row.ImportedAt, row.IsTest, row.RemovedAt, nil,
 	}
 	if row.Uploader != nil {
 		result.Uploader = &uploader{*row.Uploader}
@@ -122,7 +129,7 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, _ identity.St
 	}
 	for _, p := range stock {
 		body.Products = append(body.Products, productStock{p.ID, p.Code, p.Name, p.Status, counts{
-			p.Total, p.Available, p.Reserved, p.Sold, p.Quarantined, p.Void, p.Replaced, p.Refunded,
+			p.Total, p.Available, p.Test, p.Reserved, p.Sold, p.Quarantined, p.Void, p.Replaced, p.Refunded,
 		}})
 	}
 	for _, row := range batches {
@@ -147,8 +154,13 @@ func (s *Service) batch(w http.ResponseWriter, r *http.Request, _ identity.Staff
 	if err != nil {
 		return err
 	}
+	agents, err := s.queries.ListBatchAgents(r.Context(), id)
+	if err != nil {
+		return err
+	}
 	return httpx.JSON(w, http.StatusOK, struct {
 		batch
-		Vouchers []inventorydb.ListBatchVouchersRow `json:"vouchers"`
-	}{toBatch(found[0]), vouchers})
+		TestAgents []inventorydb.ListBatchAgentsRow   `json:"testAgents"`
+		Vouchers   []inventorydb.ListBatchVouchersRow `json:"vouchers"`
+	}{toBatch(found[0]), agents, vouchers})
 }

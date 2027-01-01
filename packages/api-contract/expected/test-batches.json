@@ -1,0 +1,654 @@
+{
+  "add for nobody": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "testAgentIds must contain 1 to 100 elements"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "add for an unknown agent": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "code": "INVENTORY_AGENT_NOT_FOUND",
+      "message": "Agent not found"
+    }
+  },
+  "add": {
+    "route": "POST /v1/admin/inventory/imports",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "batchId": "<uuid:1>",
+      "importedVoucherCount": 6
+    }
+  },
+  "inventory": {
+    "route": "GET /v1/admin/inventory",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 0,
+            "available": 0,
+            "test": 0,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "ACTIVE",
+          "counts": {
+            "total": 16,
+            "available": 10,
+            "test": 6,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:3>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 0,
+            "available": 0,
+            "test": 0,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        }
+      ],
+      "batches": [
+        {
+          "id": "<uuid:4>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "Made up",
+          "vendorReference": "TEST-1",
+          "acquisitionDate": "2020-01-01",
+          "unitAcquisitionCostMinor": 0,
+          "currency": "GHS",
+          "sourceRowCount": 6,
+          "acceptedRowCount": 6,
+          "importedAt": "<time>",
+          "isTest": true,
+          "removedAt": null,
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        },
+        {
+          "id": "<uuid:5>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "Contract Vendor",
+          "vendorReference": "BATCH-10",
+          "acquisitionDate": "2026-01-15",
+          "unitAcquisitionCostMinor": 800,
+          "currency": "GHS",
+          "sourceRowCount": 10,
+          "acceptedRowCount": 10,
+          "importedAt": "<time>",
+          "isTest": false,
+          "removedAt": null,
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        }
+      ]
+    }
+  },
+  "test batch": {
+    "id": "<uuid:1>",
+    "product": {
+      "id": "<uuid:2>",
+      "code": "WASSCE",
+      "name": "WASSCE Checker"
+    },
+    "vendorName": "Made up",
+    "vendorReference": "TEST-1",
+    "acquisitionDate": "2020-01-01",
+    "unitAcquisitionCostMinor": 0,
+    "currency": "GHS",
+    "sourceRowCount": 6,
+    "acceptedRowCount": 6,
+    "importedAt": "<time>",
+    "isTest": true,
+    "removedAt": null,
+    "uploader": {
+      "displayName": "Contract Administrator"
+    },
+    "testAgents": [
+      {
+        "id": "<uuid:3>",
+        "name": "Testing Agent"
+      }
+    ],
+    "vouchers": 6
+  },
+  "more than the test vouchers": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The requested quantity is not available right now",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "select nobody": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "agentIds must contain 1 to 100 elements"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "select an unknown agent": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "code": "INVENTORY_AGENT_NOT_FOUND",
+      "message": "Agent not found"
+    }
+  },
+  "select without a session": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "select as support": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient role",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "select for an unknown batch": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Inventory batch not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "select another agent": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "testAgents": [
+        {
+          "id": "<uuid:1>",
+          "name": "Other Agent"
+        }
+      ]
+    }
+  },
+  "select both": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "testAgents": [
+        {
+          "id": "<uuid:1>",
+          "name": "Other Agent"
+        },
+        {
+          "id": "<uuid:2>",
+          "name": "Testing Agent"
+        }
+      ]
+    }
+  },
+  "mark as test": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "testAgents": [
+        {
+          "id": "<uuid:1>",
+          "name": "Third Agent"
+        }
+      ]
+    }
+  },
+  "remove without a reason": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/removal",
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": [
+        "reason must not be blank",
+        "reason must be longer than or equal to 5 characters",
+        "reason must be a string"
+      ],
+      "error": "Bad Request",
+      "statusCode": 400
+    }
+  },
+  "remove without a session": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/removal",
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Authentication required",
+      "error": "Unauthorized",
+      "statusCode": 401
+    }
+  },
+  "remove as support": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/removal",
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Insufficient role",
+      "error": "Forbidden",
+      "statusCode": 403
+    }
+  },
+  "remove an unknown batch": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/removal",
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "Inventory batch not found",
+      "error": "Not Found",
+      "statusCode": 404
+    }
+  },
+  "remove while a buyer pays": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/removal",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "voidedVoucherCount": 0
+    }
+  },
+  "remove again": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/removal",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This batch is already off sale",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "select after removal": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/test-agents",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This batch is already off sale",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "remove real stock": {
+    "route": "POST /v1/admin/inventory/batches/:batchId/removal",
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "voidedVoucherCount": 6
+    }
+  },
+  "inventory afterwards": {
+    "route": "GET /v1/admin/inventory",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "products": [
+        {
+          "id": "<uuid:1>",
+          "code": "BECE",
+          "name": "BECE Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 0,
+            "available": 0,
+            "test": 0,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:2>",
+          "code": "WASSCE",
+          "name": "WASSCE Checker",
+          "status": "ACTIVE",
+          "counts": {
+            "total": 18,
+            "available": 0,
+            "test": 0,
+            "reserved": 0,
+            "sold": 10,
+            "quarantined": 0,
+            "void": 8,
+            "replaced": 0,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "<uuid:3>",
+          "code": "NOVDEC_PRIVATE",
+          "name": "NOV/DEC Private Checker",
+          "status": "UNAVAILABLE",
+          "counts": {
+            "total": 0,
+            "available": 0,
+            "test": 0,
+            "reserved": 0,
+            "sold": 0,
+            "quarantined": 0,
+            "void": 0,
+            "replaced": 0,
+            "refunded": 0
+          }
+        }
+      ],
+      "batches": [
+        {
+          "id": "<uuid:4>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "Contract Vendor",
+          "vendorReference": "BATCH-12",
+          "acquisitionDate": "2026-01-15",
+          "unitAcquisitionCostMinor": 800,
+          "currency": "GHS",
+          "sourceRowCount": 2,
+          "acceptedRowCount": 2,
+          "importedAt": "<time>",
+          "isTest": true,
+          "removedAt": "<time>",
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        },
+        {
+          "id": "<uuid:5>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "Made up",
+          "vendorReference": "TEST-1",
+          "acquisitionDate": "2020-01-01",
+          "unitAcquisitionCostMinor": 0,
+          "currency": "GHS",
+          "sourceRowCount": 6,
+          "acceptedRowCount": 6,
+          "importedAt": "<time>",
+          "isTest": true,
+          "removedAt": "<time>",
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        },
+        {
+          "id": "<uuid:6>",
+          "product": {
+            "id": "<uuid:2>",
+            "code": "WASSCE",
+            "name": "WASSCE Checker"
+          },
+          "vendorName": "Contract Vendor",
+          "vendorReference": "BATCH-10",
+          "acquisitionDate": "2026-01-15",
+          "unitAcquisitionCostMinor": 800,
+          "currency": "GHS",
+          "sourceRowCount": 10,
+          "acceptedRowCount": 10,
+          "importedAt": "<time>",
+          "isTest": false,
+          "removedAt": "<time>",
+          "uploader": {
+            "displayName": "Contract Administrator"
+          }
+        }
+      ]
+    }
+  },
+  "audit trail": [
+    {
+      "action": "INVENTORY_BATCH_IMPORTED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Contract suite",
+      "safe_metadata": {
+        "productId": "<uuid:1>",
+        "importedVoucherCount": 10
+      }
+    },
+    {
+      "action": "INVENTORY_BATCH_IMPORTED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Trying the shop",
+      "safe_metadata": {
+        "productId": "<uuid:1>",
+        "testAgentIds": [
+          "<uuid:2>"
+        ],
+        "importedVoucherCount": 6
+      }
+    },
+    {
+      "action": "INVENTORY_TEST_AGENTS_CHANGED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Trying the shop",
+      "safe_metadata": {
+        "testAgentIds": [
+          "<uuid:3>"
+        ]
+      }
+    },
+    {
+      "action": "INVENTORY_TEST_AGENTS_CHANGED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Trying the shop",
+      "safe_metadata": {
+        "testAgentIds": [
+          "<uuid:3>",
+          "<uuid:2>"
+        ]
+      }
+    },
+    {
+      "action": "INVENTORY_BATCH_IMPORTED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Contract suite",
+      "safe_metadata": {
+        "productId": "<uuid:1>",
+        "importedVoucherCount": 2
+      }
+    },
+    {
+      "action": "INVENTORY_BATCH_MARKED_AS_TEST",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Trying the shop",
+      "safe_metadata": {
+        "testAgentIds": [
+          "<uuid:4>"
+        ]
+      }
+    },
+    {
+      "action": "INVENTORY_BATCH_REMOVED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Done with these",
+      "safe_metadata": {
+        "voidedVoucherCount": 1
+      }
+    },
+    {
+      "action": "INVENTORY_TEST_AGENTS_CHANGED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Trying the shop",
+      "safe_metadata": {
+        "testAgentIds": [
+          "<uuid:2>"
+        ]
+      }
+    },
+    {
+      "action": "INVENTORY_BATCH_REMOVED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Done with these",
+      "safe_metadata": {
+        "voidedVoucherCount": 0
+      }
+    },
+    {
+      "action": "INVENTORY_BATCH_REMOVED",
+      "actor_role": "ADMINISTRATOR",
+      "reason": "Done with these",
+      "safe_metadata": {
+        "voidedVoucherCount": 6
+      }
+    }
+  ],
+  "removal events": [
+    {
+      "event_type": "PAYMENT_RESERVATION_RELEASED",
+      "previous_availability": "RESERVED",
+      "resulting_availability": "VOID",
+      "source_type": "PAYMENT_FAILURE",
+      "has_actor": false,
+      "count": 1
+    },
+    {
+      "event_type": "VOUCHER_VOIDED",
+      "previous_availability": "AVAILABLE",
+      "resulting_availability": "VOID",
+      "source_type": "BATCH_REMOVAL",
+      "has_actor": true,
+      "count": 7
+    }
+  ]
+}

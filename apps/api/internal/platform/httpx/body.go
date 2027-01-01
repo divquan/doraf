@@ -194,6 +194,39 @@ func (f *Fields) ID(name string) string {
 	return strings.ToLower(value)
 }
 
+// IDs reads one to most IDs.
+func (f *Fields) IDs(name string, most int) []string {
+	return f.ids(name, f.take(name), most)
+}
+
+// OptionalIDs returns nil when the field is missing or null.
+func (f *Fields) OptionalIDs(name string, most int) []string {
+	raw := f.take(name)
+	if raw == nil || raw.Kind() == 'n' {
+		return nil
+	}
+	return f.ids(name, raw, most)
+}
+
+func (f *Fields) ids(name string, raw jsontext.Value, most int) []string {
+	var ids []string
+	if raw.Kind() != '[' || json.Unmarshal(raw, &ids) != nil || slices.ContainsFunc(ids, func(id string) bool {
+		return !uuid.MatchString(id)
+	}) {
+		f.fail(name, "must be a list of UUIDs")
+		return nil
+	}
+	if len(ids) < 1 || len(ids) > most {
+		f.fail(name, fmt.Sprintf("must contain 1 to %d elements", most))
+		return nil
+	}
+	for index, id := range ids {
+		ids[index] = strings.ToLower(id)
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
 // maxSafe is the largest whole number the web apps can hold exactly.
 const maxSafe = 1<<53 - 1
 

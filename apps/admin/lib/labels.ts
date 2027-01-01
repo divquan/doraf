@@ -107,7 +107,7 @@ export function voucherLabel(voucher: Voucher): Label {
     RESERVED: { text: "Reserved", variant: "warning" },
     SOLD: { text: "Sold", variant: "neutral" },
     QUARANTINED: { text: "Quarantined", variant: "destructive" },
-    VOID: { text: "Void", variant: "destructive" },
+    VOID: { text: "Off sale", variant: "neutral" },
   }
   return labels[voucher.availability]
 }
@@ -135,4 +135,11 @@ export function checkText({ code, name, status, anomalyCount }: SystemCheck) {
   const known = text[code]
   if (!known) return name
   return status === "PASS" ? known.fine : known.wrong
+}
+
+/** Names in a sentence: "Ama", "Ama and Kofi", "Ama, Kofi and Esi". */
+export function namesOf(agents: Array<{ name: string }>): string {
+  const names = agents.map(({ name }) => name)
+  const last = names.pop() ?? ""
+  return names.length === 0 ? last : `${names.join(", ")} and ${last}`
 }

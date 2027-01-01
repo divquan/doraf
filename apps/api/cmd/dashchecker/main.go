@@ -19,7 +19,6 @@ import (
 	"github.com/divquan/doraf/apps/api/internal/catalog"
 	"github.com/divquan/doraf/apps/api/internal/identity"
 	"github.com/divquan/doraf/apps/api/internal/platform/config"
-	"github.com/divquan/doraf/apps/api/internal/platform/db"
 	"github.com/divquan/doraf/apps/api/internal/platform/httpx"
 	"github.com/divquan/doraf/apps/api/internal/platform/migrate"
 	"github.com/divquan/doraf/apps/api/migrations"
@@ -82,29 +81,27 @@ func run(ctx context.Context, command string, arguments []string) error {
 }
 
 // bootstrap prints a token that lets the first administrator register a passkey.
+// Like migrate and seed, it needs only the database.
 func bootstrap(ctx context.Context, name string) error {
 	if name = strings.TrimSpace(name); name == "" || utf8.RuneCountInString(name) > 120 {
 		return errors.New("the name must have 1 to 120 characters")
 	}
-	settings, err := config.Load(os.Getenv)
+	validFor, err := config.LoadEnrollmentTTL(os.Getenv)
 	if err != nil {
 		return err
 	}
-	database, err := db.Open(ctx, string(settings.DatabaseURL))
-	if err != nil {
+	return withConnection(ctx, func(connection *pgx.Conn) error {
+		enrollment, err := identity.Bootstrap(ctx, connection, name, validFor)
+		if err != nil {
+			return err
+		}
+		encoded, err := httpx.Encode(enrollment)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Println(string(encoded))
 		return err
-	}
-	defer database.Close()
-	enrollment, err := identity.New(database, settings.Keys, settings.Internal).Bootstrap(ctx, name)
-	if err != nil {
-		return err
-	}
-	encoded, err := httpx.Encode(enrollment)
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Println(string(encoded))
-	return err
+	})
 }
 
 func newLogger(production bool) *slog.Logger {

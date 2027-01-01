@@ -158,6 +158,13 @@ func LoadPort(lookup Lookup) (int, error) {
 	return port, errors.Join(r.problems...)
 }
 
+// LoadEnrollmentTTL returns how long an invitation to register a passkey lasts.
+func LoadEnrollmentTTL(lookup Lookup) (time.Duration, error) {
+	r := reader{lookup: lookup}
+	validFor := r.enrollmentTTL()
+	return validFor, errors.Join(r.problems...)
+}
+
 type reader struct {
 	lookup   Lookup
 	problems []error
@@ -430,8 +437,12 @@ func (r *reader) internal() Internal {
 		Origin:           origin,
 		ChallengeTTL:     r.seconds("INTERNAL_AUTH_CHALLENGE_TTL_SECONDS", 300),
 		SessionTTL:       r.seconds("INTERNAL_AUTH_SESSION_TTL_SECONDS", 28_800),
-		EnrollmentTTL:    r.seconds("INTERNAL_ENROLLMENT_TTL_SECONDS", 900),
+		EnrollmentTTL:    r.enrollmentTTL(),
 	}
+}
+
+func (r *reader) enrollmentTTL() time.Duration {
+	return r.seconds("INTERNAL_ENROLLMENT_TTL_SECONDS", 900)
 }
 
 var hostname = regexp.MustCompile(

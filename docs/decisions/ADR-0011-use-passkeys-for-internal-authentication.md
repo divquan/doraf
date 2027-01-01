@@ -29,6 +29,12 @@ database representation is a keyed HMAC fingerprint. An authenticated
 Administrator creates later operator invitations. A local bootstrap command can
 create the first Administrator invitation only while no internal user exists.
 
+Amendment, accepted by the product owner on 2027-01-01: the bootstrap command
+needs only the database, so that the first Administrator can be invited without the API's keys. Its token is stored as
+a plain SHA-256 hash instead. The token is 256 random bits, so the hash does not
+help anyone guess it, and whoever can write to the database could add a passkey
+there already. Only an invitation that no Administrator made can use this form.
+
 WebAuthn ceremonies expire after five minutes, allow at most five verification
 attempts, and are consumed atomically. A verified passkey assertion issues an
 opaque eight-hour session; only its keyed fingerprint is stored. Logout,

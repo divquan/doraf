@@ -140,7 +140,10 @@ export interface AgentPrices {
 
 export interface StockCounts {
   total: number
+  /** Real vouchers only. */
   available: number
+  /** Unsold vouchers for testing. */
+  test: number
   reserved: number
   sold: number
   quarantined: number
@@ -159,6 +162,10 @@ export interface Batch {
   sourceRowCount: number
   acceptedRowCount: number
   importedAt: string
+  /** Sold by chosen agents only. */
+  isTest: boolean
+  /** When the unsold vouchers were taken off sale for good. */
+  removedAt: string | null
   uploader: { displayName: string } | null
 }
 
@@ -173,6 +180,7 @@ export interface Inventory {
 }
 
 export interface BatchDetail extends Batch {
+  testAgents: Array<{ id: string; name: string }>
   vouchers: Array<{
     id: string
     serialMask: string

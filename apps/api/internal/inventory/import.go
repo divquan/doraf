@@ -181,6 +181,7 @@ type newBatch struct {
 	productID, vendorName, vendorReference, acquired string
 	unitCost                                         int64
 	reason                                           string
+	testAgentIDs                                     []string // none for real stock
 	vouchers                                         []Voucher
 }
 
@@ -206,6 +207,7 @@ func readBatch(f *httpx.Fields) newBatch {
 		httpx.Check("must be a non-negative integer string", digits.MatchString), httpx.MaxLength(18))
 	batch.unitCost, _ = strconv.ParseInt(cost, 10, 64) // The rules made sure that it fits.
 	batch.reason = identity.Reason(f)
+	batch.testAgentIDs = f.OptionalIDs("testAgentIds", maxTestAgents)
 	batch.vouchers = readVouchers(f)
 	return batch
 }
@@ -255,7 +257,7 @@ func (s *Service) add(w http.ResponseWriter, r *http.Request, staff identity.Sta
 			VendorReference: batch.vendorReference, AcquisitionDate: batch.acquired,
 			UnitAcquisitionCostMinor: batch.unitCost, VoucherCount: int32(len(rows)),
 			EncryptedDataKey: encryptedKey, KeyVersion: keyVersion, CryptoVersion: cryptoVersion,
-			UploadedByActorID: staff.ID,
+			UploadedByActorID: staff.ID, IsTest: batch.testAgentIDs != nil,
 		})
 		if err != nil {
 			return none, err
@@ -266,10 +268,16 @@ func (s *Service) add(w http.ResponseWriter, r *http.Request, staff identity.Sta
 		if err := queries.RecordImport(ctx, batchID); err != nil {
 			return none, err
 		}
+		metadata := map[string]any{"productId": batch.productID, "importedVoucherCount": len(rows)}
+		if batch.testAgentIDs != nil {
+			metadata["testAgentIds"] = batch.testAgentIDs
+			if err := selectAgents(ctx, queries, batchID, batch.testAgentIDs); err != nil {
+				return none, err
+			}
+		}
 		return none, operations.Audit(ctx, tx, staff.Actor, operations.AuditEvent{
 			Action: "INVENTORY_BATCH_IMPORTED", EntityType: "INVENTORY_BATCH",
-			EntityID: batchID, Reason: batch.reason,
-			Metadata: map[string]any{"productId": batch.productID, "importedVoucherCount": len(rows)},
+			EntityID: batchID, Reason: batch.reason, Metadata: metadata,
 		})
 	})
 	if db.Violates(err, "voucher_serial_fingerprint_key") || db.Violates(err, "voucher_pin_fingerprint_key") {

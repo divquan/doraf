@@ -15,18 +15,19 @@ import (
 // ErrShort means that there is not enough stock.
 var ErrShort = errors.New("not enough vouchers in stock")
 
-// Take locks vouchers that the transaction will reserve or sell. When other
+// Take locks vouchers that the transaction will reserve or sell for an agent.
+// Which ones depends on the agent, because of test batches. When other
 // buyers are taking what is left, and could still give it back, the transaction
 // tries again.
-func Take(ctx context.Context, tx pgx.Tx, productID string, quantity int32) ([]string, error) {
+func Take(ctx context.Context, tx pgx.Tx, productID, agentID string, quantity int32) ([]string, error) {
 	queries := inventorydb.New(tx)
 	vouchers, err := queries.LockVouchersToSell(ctx, inventorydb.LockVouchersToSellParams{
-		ProductID: productID, Limit: quantity,
+		ProductID: productID, AgentID: agentID, Quantity: quantity,
 	})
 	if err != nil || len(vouchers) == int(quantity) {
 		return vouchers, err
 	}
-	available, err := queries.CountAvailable(ctx, productID)
+	available, err := queries.CountAvailable(ctx, inventorydb.CountAvailableParams{ProductID: productID, AgentID: agentID})
 	switch {
 	case err != nil:
 		return nil, err
@@ -60,7 +61,8 @@ func Reserve(ctx context.Context, q db.Querier, r Reservation) error {
 	})
 }
 
-// Release puts back what a payment attempt still holds, if anything.
+// Release puts back what a payment attempt still holds, if anything. Vouchers
+// whose batch is off sale become void instead.
 func Release(ctx context.Context, q db.Querier, attemptID, event, source string) error {
 	return inventorydb.New(q).ReleaseReservation(ctx, inventorydb.ReleaseReservationParams{
 		PaymentAttemptID: attemptID, EventType: event, SourceType: source,

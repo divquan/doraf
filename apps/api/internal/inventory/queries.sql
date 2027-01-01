@@ -12,12 +12,12 @@ WHERE serial_fingerprint = ANY(sqlc.arg(serials)::bytea[])
 INSERT INTO inventory_batch (id, product_id, vendor_name, vendor_reference,
   acquisition_date, unit_acquisition_cost_minor, source_row_count,
   accepted_row_count, encrypted_data_key, kms_key_version, crypto_version,
-  uploaded_by_actor_id)
+  uploaded_by_actor_id, is_test)
 VALUES (sqlc.arg(id), sqlc.arg(product_id), sqlc.arg(vendor_name),
   sqlc.arg(vendor_reference), sqlc.arg(acquisition_date)::text::date,
   sqlc.arg(unit_acquisition_cost_minor), sqlc.arg(voucher_count),
   sqlc.arg(voucher_count), sqlc.arg(encrypted_data_key), sqlc.arg(key_version),
-  sqlc.arg(crypto_version), sqlc.arg(uploaded_by_actor_id));
+  sqlc.arg(crypto_version), sqlc.arg(uploaded_by_actor_id), sqlc.arg(is_test));
 
 -- name: InsertVouchers :copyfrom
 INSERT INTO voucher (id, batch_id, product_id, serial_ciphertext, serial_nonce,
@@ -37,8 +37,10 @@ JOIN voucher v ON v.batch_id = b.id
 WHERE b.id = $1;
 
 -- name: ListStock :many
+-- Test vouchers that are available count as test only.
 SELECT p.id, p.code, p.name, p.status, count(v.id) AS total,
-  count(v.id) FILTER (WHERE v.availability = 'AVAILABLE') AS available,
+  count(v.id) FILTER (WHERE v.availability = 'AVAILABLE' AND NOT b.is_test) AS available,
+  count(v.id) FILTER (WHERE v.availability = 'AVAILABLE' AND b.is_test) AS test,
   count(v.id) FILTER (WHERE v.availability = 'RESERVED') AS reserved,
   count(v.id) FILTER (WHERE v.availability = 'SOLD') AS sold,
   count(v.id) FILTER (WHERE v.availability = 'QUARANTINED') AS quarantined,
@@ -47,6 +49,7 @@ SELECT p.id, p.code, p.name, p.status, count(v.id) AS total,
   count(v.id) FILTER (WHERE v.dispute_disposition = 'REFUNDED') AS refunded
 FROM product p
 LEFT JOIN voucher v ON v.product_id = p.id
+LEFT JOIN inventory_batch b ON b.id = v.batch_id
 GROUP BY p.id
 ORDER BY p.display_order, p.name;
 
@@ -56,7 +59,8 @@ SELECT b.id, b.product_id, p.code AS product_code, p.name AS product_name,
   b.vendor_name, b.vendor_reference,
   to_char(b.acquisition_date, 'YYYY-MM-DD')::text AS acquisition_date,
   b.unit_acquisition_cost_minor, b.currency, b.source_row_count,
-  b.accepted_row_count, b.imported_at, u.display_name AS uploader
+  b.accepted_row_count, b.imported_at, b.is_test, b.removed_at,
+  u.display_name AS uploader
 FROM inventory_batch b
 JOIN product p ON p.id = b.product_id
 LEFT JOIN internal_user u ON u.id = b.uploaded_by_actor_id
@@ -70,17 +74,71 @@ FROM voucher
 WHERE batch_id = $1
 ORDER BY created_at, id;
 
+-- name: ListBatchAgents :many
+SELECT a.id, a.name FROM inventory_batch_agent s
+JOIN agent a ON a.id = s.agent_id
+WHERE s.batch_id = $1
+ORDER BY a.name, a.id;
+
+-- name: LockBatch :one
+SELECT is_test, removed_at FROM inventory_batch WHERE id = $1 FOR NO KEY UPDATE;
+
+-- name: MarkBatchAsTest :exec
+UPDATE inventory_batch SET is_test = true WHERE id = $1;
+
+-- name: UnselectAgents :exec
+DELETE FROM inventory_batch_agent WHERE batch_id = $1;
+
+-- name: SelectAgents :execrows
+INSERT INTO inventory_batch_agent (batch_id, agent_id)
+SELECT sqlc.arg(batch_id), id FROM agent WHERE id = ANY(sqlc.arg(agent_ids)::uuid[]);
+
+-- name: RemoveBatch :exec
+UPDATE inventory_batch SET removed_at = now() WHERE id = $1;
+
+-- name: VoidAvailableVouchers :execrows
+WITH voided AS (
+  UPDATE voucher SET availability = 'VOID', version = version + 1, updated_at = now()
+  WHERE batch_id = sqlc.arg(batch_id) AND availability = 'AVAILABLE'
+  RETURNING id
+)
+INSERT INTO inventory_event (voucher_id, event_type, previous_availability,
+  resulting_availability, source_type, source_id, actor_id)
+SELECT id, 'VOUCHER_VOIDED', 'AVAILABLE', 'VOID', 'BATCH_REMOVAL',
+  sqlc.arg(batch_id)::uuid::text, sqlc.arg(actor_id)::uuid
+FROM voided;
+
 -- name: LockVouchersToSell :many
 -- The oldest stock goes first. Vouchers that another transaction is taking are
 -- left out, so buyers do not wait for each other.
+--
+-- An agent selected for a test batch sells only test vouchers of that product
+-- until the batch is removed, even when they run out. Others never sell one.
 SELECT v.id FROM voucher v
 JOIN inventory_batch b ON b.id = v.batch_id
-WHERE v.product_id = $1 AND v.availability = 'AVAILABLE'
+WHERE v.product_id = sqlc.arg(product_id) AND v.availability = 'AVAILABLE'
+  AND b.is_test = EXISTS (
+    SELECT FROM inventory_batch_agent s JOIN inventory_batch t ON t.id = s.batch_id
+    WHERE s.agent_id = sqlc.arg(agent_id) AND t.product_id = sqlc.arg(product_id)
+      AND t.removed_at IS NULL)
+  AND (NOT b.is_test OR EXISTS (
+    SELECT FROM inventory_batch_agent s
+    WHERE s.batch_id = b.id AND s.agent_id = sqlc.arg(agent_id)))
 ORDER BY b.acquisition_date, b.imported_at, v.created_at, v.id
-LIMIT $2 FOR UPDATE OF v SKIP LOCKED;
+LIMIT sqlc.arg(quantity) FOR UPDATE OF v SKIP LOCKED;
 
 -- name: CountAvailable :one
-SELECT count(*) FROM voucher WHERE product_id = $1 AND availability = 'AVAILABLE';
+-- Counts what LockVouchersToSell can choose from.
+SELECT count(*) FROM voucher v
+JOIN inventory_batch b ON b.id = v.batch_id
+WHERE v.product_id = sqlc.arg(product_id) AND v.availability = 'AVAILABLE'
+  AND b.is_test = EXISTS (
+    SELECT FROM inventory_batch_agent s JOIN inventory_batch t ON t.id = s.batch_id
+    WHERE s.agent_id = sqlc.arg(agent_id) AND t.product_id = sqlc.arg(product_id)
+      AND t.removed_at IS NULL)
+  AND (NOT b.is_test OR EXISTS (
+    SELECT FROM inventory_batch_agent s
+    WHERE s.batch_id = b.id AND s.agent_id = sqlc.arg(agent_id)));
 
 -- name: CreateReservation :exec
 INSERT INTO inventory_reservation (id, order_id, payment_attempt_id, product_id,
@@ -105,20 +163,33 @@ SELECT id, 'VOUCHER_RESERVED', 'AVAILABLE', 'RESERVED', 'PAYMENT_ATTEMPT',
 FROM reserved;
 
 -- name: ReleaseReservation :exec
--- Does nothing when the payment attempt holds no vouchers any more.
+-- Does nothing when the payment attempt holds no vouchers any more. Vouchers of a
+-- removed batch do not go back on sale. Locking the batch makes this wait for a
+-- removal in progress, which could not see these vouchers.
 WITH released AS (
   UPDATE inventory_reservation SET state = 'RELEASED', version = version + 1, updated_at = now()
   WHERE payment_attempt_id = sqlc.arg(payment_attempt_id) AND state = 'ACTIVE'
   RETURNING id
+), batch AS (
+  SELECT b.id, b.removed_at FROM inventory_batch b
+  WHERE b.id IN (
+    SELECT v.batch_id FROM released r
+    JOIN inventory_reservation_item i ON i.reservation_id = r.id
+    JOIN voucher v ON v.id = i.voucher_id)
+  ORDER BY b.id FOR SHARE OF b
 ), freed AS (
-  UPDATE voucher v SET availability = 'AVAILABLE', version = v.version + 1, updated_at = now()
-  FROM released r JOIN inventory_reservation_item i ON i.reservation_id = r.id
-  WHERE v.id = i.voucher_id AND v.availability = 'RESERVED'
-  RETURNING v.id, r.id AS reservation_id
+  UPDATE voucher v SET
+    availability = CASE WHEN b.removed_at IS NULL THEN 'AVAILABLE' ELSE 'VOID' END::voucher_availability,
+    version = v.version + 1, updated_at = now()
+  FROM released r
+  JOIN inventory_reservation_item i ON i.reservation_id = r.id
+  CROSS JOIN batch b
+  WHERE v.id = i.voucher_id AND v.batch_id = b.id AND v.availability = 'RESERVED'
+  RETURNING v.id, v.availability, r.id AS reservation_id
 )
 INSERT INTO inventory_event (voucher_id, event_type, previous_availability,
   resulting_availability, source_type, source_id, safe_metadata)
-SELECT id, sqlc.arg(event_type), 'RESERVED', 'AVAILABLE', sqlc.arg(source_type),
+SELECT id, sqlc.arg(event_type), 'RESERVED', availability, sqlc.arg(source_type),
   sqlc.arg(payment_attempt_id)::uuid::text, jsonb_build_object('reservationId', reservation_id)
 FROM freed;
 
