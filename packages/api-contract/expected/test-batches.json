@@ -574,8 +574,8 @@
       "reason": "Trying the shop",
       "safe_metadata": {
         "testAgentIds": [
-          "<uuid:3>",
-          "<uuid:2>"
+          "<uuid:2>",
+          "<uuid:3>"
         ]
       }
     },
