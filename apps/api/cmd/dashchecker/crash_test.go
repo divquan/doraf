@@ -287,10 +287,25 @@ func (a *runningAPI) until(what string, done func() bool) {
 			return
 		}
 		if a.isDead() {
+			a.forgotten()
 			a.shop.pass(a.later)
 			a.start()
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// forgotten waits until the database is done with a dead API. A command that was
+// still on its way could otherwise claim work after time has passed, and keep it
+// for a whole lease.
+func (a *runningAPI) forgotten() {
+	a.shop.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for a.database.open.Load() > 0 {
+		if time.Now().After(deadline) {
+			a.shop.t.Fatal("the database still works for a dead API")
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
@@ -323,6 +338,7 @@ type fragileDatabase struct {
 	arrives  bool // the fatal message still arrives; only the answer is lost
 	kill     func()
 	messages atomic.Int64
+	open     atomic.Int64 // connections
 }
 
 func newFragileDatabase(t *testing.T, real string, killAt int, arrives bool, kill func()) *fragileDatabase {
@@ -337,6 +353,7 @@ func newFragileDatabase(t *testing.T, real string, killAt int, arrives bool, kil
 			if errors.Is(err, net.ErrClosed) {
 				return
 			} else if err == nil {
+				database.open.Add(1)
 				go database.connect(client)
 			}
 		}
@@ -345,6 +362,7 @@ func newFragileDatabase(t *testing.T, real string, killAt int, arrives bool, kil
 }
 
 func (d *fragileDatabase) connect(client net.Conn) {
+	defer d.open.Add(-1)
 	defer client.Close()
 	server, err := net.Dial("tcp", d.real)
 	if err != nil {
@@ -352,13 +370,22 @@ func (d *fragileDatabase) connect(client net.Conn) {
 	}
 	defer server.Close()
 	var fatal atomic.Bool
+	finished := make(chan struct{})
+	// The database does what it was already told, and then hangs up too.
+	defer func() {
+		_ = server.(*net.TCPConn).CloseWrite()
+		<-finished
+	}()
 	go func() {
+		defer close(finished)
 		defer client.Close()
 		answer := make([]byte, 64<<10)
 		for {
 			size, err := server.Read(answer)
 			if fatal.Load() {
 				d.kill()
+				_ = client.Close()
+				_, _ = io.Copy(io.Discard, server)
 				return
 			}
 			if size > 0 {
