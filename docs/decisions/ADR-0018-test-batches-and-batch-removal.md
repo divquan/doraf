@@ -25,6 +25,10 @@ later, and selects 1 to 100 agents. They can change the agents afterwards.
 - While an agent is selected for a test batch of a checker, their store sells only
   test vouchers of that checker. When those run out the store is sold out. This
   also holds for a retried payment, and for money that arrives late.
+- The selected agents sell it even while the checker is not on sale, so that it can
+  be tried before it opens to everyone. This follows from being selected, not from
+  stock: the store is sold out, not closed, when the test vouchers run out. The
+  product owner added this on 2027-01-01.
 - A test batch cannot become real stock again, because that would sell made-up
   vouchers to everyone.
 
@@ -47,6 +51,9 @@ Both need a reason and write an audit event. Support can see them but not do the
 - Migration `0004_test_batches.sql` only adds to the database, so the previous
   version keeps working after it. That version ignores test batches, so nobody
   should create one until it has stopped.
+
+- Stopping the sale of a checker does not stop its tests. Taking the test batch off
+  sale does.
 
 ## Alternatives considered
 

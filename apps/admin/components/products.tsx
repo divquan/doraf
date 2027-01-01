@@ -214,7 +214,7 @@ export function Products({
           confirm={stop ? "Stop selling" : "Start selling"}
           description={
             stop
-              ? "Buyers can no longer order it, in any store. Orders already placed go on as usual."
+              ? "Buyers can no longer order it, except test vouchers in the stores chosen for them. Orders already placed go on as usual."
               : "Buyers can order it in every store that offers it."
           }
           destructive={stop}

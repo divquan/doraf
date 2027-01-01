@@ -269,6 +269,60 @@ test("takes unsold vouchers off sale for good", async () => {
   )
 })
 
+test("sells test vouchers while the checker is not on sale", async () => {
+  const sell = async (status: string) =>
+    accepted(
+      await world.api.post(
+        `/v1/admin/products/${productId}/status`,
+        { status, reason: "Trying the shop" },
+        as(administrator)
+      )
+    )
+  /** What the agent's store offers, and what the agent is told about it. */
+  const seen = async ({ token, webSalesId }: Agent) => {
+    const store = accepted(
+      await world.api.get(`/v1/sales-channels/web/${webSalesId}`)
+    )
+    const prices = accepted(
+      await world.api.get("/v1/agent-auth/prices", { token })
+    )
+    return {
+      store: store.body.products.map(
+        ({ status }: { status: string }) => status
+      ),
+      agent: prices.body.map(
+        ({ product }: { product: { status: string } }) => product.status
+      ),
+    }
+  }
+  const open = { store: ["ACTIVE"], agent: ["ACTIVE"] }
+  const closed = { store: [], agent: ["UNAVAILABLE"] }
+
+  const real = await world.importVouchers(administrator, productId, 2)
+  const testing = await world.importVouchers(administrator, productId, 2, [
+    tester,
+  ])
+  await sell("UNAVAILABLE")
+  assert.deepEqual(await seen(tester), open)
+  assert.deepEqual(await seen(other), closed)
+  assert.deepEqual(await soldFrom(await world.sell(tester, productId, 2)), [
+    testing,
+  ])
+  // Sold out is not closed, and never real stock.
+  assert.deepEqual(await seen(tester), open)
+  world.check("the test vouchers ran out", await buy(tester))
+  world.check("a store that is not testing", await buy(other))
+
+  // The store closes with the test, and opens with the checker.
+  accepted(await remove(testing))
+  assert.deepEqual(await seen(tester), closed)
+  assert.equal((await buy(tester)).status, 409)
+  await sell("ACTIVE")
+  assert.deepEqual(await seen(tester), open)
+  assert.deepEqual(await soldFrom(await world.sell(tester, productId)), [real])
+  accepted(await remove(real))
+})
+
 test("leaves nothing on sale when buyers come and go meanwhile", async () => {
   for (let round = 0; round < 5; round++) {
     const batch = await world.importVouchers(administrator, productId, 12)

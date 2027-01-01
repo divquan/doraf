@@ -326,7 +326,11 @@ func (q *Queries) IsOverrideInForce(ctx context.Context, id string) (bool, error
 
 const listAgentPrices = `-- name: ListAgentPrices :many
 
-SELECT p.id, p.code, p.name, p.scope_disclosure, p.status, policy.currency,
+SELECT p.id, p.code, p.name, p.scope_disclosure,
+  (CASE WHEN EXISTS (
+      SELECT FROM inventory_batch_agent s JOIN inventory_batch t ON t.id = s.batch_id
+      WHERE s.agent_id = $1 AND t.product_id = p.id AND t.removed_at IS NULL) THEN 'ACTIVE' ELSE p.status END)::product_status AS status,
+  policy.currency,
   COALESCE(o.base_price_minor, policy.base_price_minor)::bigint AS base_price_minor,
   COALESCE(o.maximum_retail_price_minor, policy.maximum_retail_price_minor)::bigint
     AS maximum_retail_price_minor,
@@ -364,7 +368,8 @@ type ListAgentPricesRow struct {
 // can wait for the product lock, and now() would then be the time before the
 // change it waited for.
 // What an agent pays, may charge, and does charge. A product without a price
-// yet is left out.
+// yet is left out. A product that is off sale is still on sale for an agent who
+// is selected for a test batch of it; ListProductsOnSale has the same rule.
 func (q *Queries) ListAgentPrices(ctx context.Context, arg ListAgentPricesParams) ([]ListAgentPricesRow, error) {
 	rows, err := q.db.Query(ctx, listAgentPrices, arg.AgentID, arg.ProductID)
 	if err != nil {

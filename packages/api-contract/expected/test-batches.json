@@ -650,5 +650,31 @@
       "has_actor": true,
       "count": 7
     }
-  ]
+  ],
+  "the test vouchers ran out": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "The requested quantity is not available right now",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  },
+  "a store that is not testing": {
+    "route": "POST /v1/sales-channels/web/:webSalesId/orders",
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "message": "This checker is not available",
+      "error": "Conflict",
+      "statusCode": 409
+    }
+  }
 }

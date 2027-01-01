@@ -350,11 +350,14 @@ func (q *Queries) GetStorefront(ctx context.Context, id string) (GetStorefrontRo
 }
 
 const listProductsOnSale = `-- name: ListProductsOnSale :many
-SELECT p.id, p.code, p.name, p.scope_disclosure, p.status, price.retail_price_minor,
+SELECT p.id, p.code, p.name, p.scope_disclosure, 'ACTIVE'::product_status AS status,
+  price.retail_price_minor,
   price.currency
 FROM agent_product_price price
 JOIN product p ON p.id = price.product_id
-WHERE price.agent_id = $1 AND p.status = 'ACTIVE'
+WHERE price.agent_id = $1 AND (p.status = 'ACTIVE' OR EXISTS (
+    SELECT FROM inventory_batch_agent s JOIN inventory_batch t ON t.id = s.batch_id
+    WHERE s.agent_id = $1 AND t.product_id = p.id AND t.removed_at IS NULL))
 ORDER BY p.display_order
 `
 
@@ -368,6 +371,8 @@ type ListProductsOnSaleRow struct {
 	Currency         string `json:"currency"`
 }
 
+// An agent selected for a test batch sells that product even while it is off
+// sale; ListAgentPrices has the same rule.
 func (q *Queries) ListProductsOnSale(ctx context.Context, agentID string) ([]ListProductsOnSaleRow, error) {
 	rows, err := q.db.Query(ctx, listProductsOnSale, agentID)
 	if err != nil {

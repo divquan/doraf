@@ -61,7 +61,7 @@ export function BatchActions({
           description={
             test.isTest
               ? "Their stores sell only test vouchers of this checker until you take the batch off sale. Agents you remove go back to normal stock."
-              : "Only the stores you choose can sell these vouchers. They sell nothing else of this checker until you take the batch off sale. Their buyers pay as usual. A test batch can never become normal stock again."
+              : "Only the stores you choose can sell these vouchers, even while the checker is not on sale. They sell nothing else of this checker until you take the batch off sale. Their buyers pay as usual. A test batch can never become normal stock again."
           }
           onClose={testing.close}
           onConfirm={(reason) =>

@@ -232,7 +232,7 @@ export function AddVouchers({
           <p className="text-pretty text-muted-foreground">
             Every voucher passed the check.{" "}
             {isTest
-              ? `As soon as you add them, buyers in the chosen ${testAgents.length === 1 ? "store" : "stores"} pay as usual and get these vouchers, and no normal ones of this checker. They can never become normal stock.`
+              ? `As soon as you add them, buyers in the chosen ${testAgents.length === 1 ? "store" : "stores"} pay as usual and get these vouchers, and no normal ones of this checker, even while it is not on sale. They can never become normal stock.`
               : "They go on sale in every store as soon as you add them."}{" "}
             You can take the unsold ones off sale later.
           </p>
