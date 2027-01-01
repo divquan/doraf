@@ -20,11 +20,11 @@ const wrong = (code: string) => (code === "111111" ? "222222" : "111111")
 test("registers an agent with a phone code", async () => {
   world.check(
     "registration with a bad phone",
-    await world.api.post(`${auth}/registration/otp`, { phone: "12345" })
+    await world.api.post(`${auth}/login/otp`, { phone: "12345" })
   )
   const challenge = world.check(
     "registration code",
-    await world.api.post(`${auth}/registration/otp`, { phone })
+    await world.api.post(`${auth}/login/otp`, { phone })
   ).body
   const message = world.providers.hubtel.requests.at(-1)!
   const code = world.providers.hubtel.latestCode(phone)
@@ -42,25 +42,25 @@ test("registers an agent with a phone code", async () => {
   const verify = { challengeId: challenge.challengeId, code }
   world.check(
     "registration with a wrong code",
-    await world.api.post(`${auth}/registration/verify`, {
+    await world.api.post(`${auth}/login/verify`, {
       ...verify,
       code: wrong(code),
     })
   )
   world.check(
     "registration with a malformed code",
-    await world.api.post(`${auth}/registration/verify`, {
+    await world.api.post(`${auth}/login/verify`, {
       ...verify,
       code: "1",
     })
   )
   const { registrationToken } = world.check(
     "registration verified",
-    await world.api.post(`${auth}/registration/verify`, verify)
+    await world.api.post(`${auth}/login/verify`, verify)
   ).body
   world.check(
     "registration code used twice",
-    await world.api.post(`${auth}/registration/verify`, verify)
+    await world.api.post(`${auth}/login/verify`, verify)
   )
 
   world.check(
@@ -87,10 +87,29 @@ test("registers an agent with a phone code", async () => {
     phone,
     webSalesId: "",
   }
-  world.check(
-    "registration for a registered phone",
-    await world.api.post(`${auth}/registration/otp`, { phone })
-  )
+})
+
+test("does not open a second store for a phone", async () => {
+  const phone = "0241112224"
+  const verify = async () => {
+    const { body } = accepted(
+      await world.api.post(`${auth}/login/otp`, { phone })
+    )
+    return accepted(
+      await world.api.post(`${auth}/login/verify`, {
+        challengeId: body.challengeId,
+        code: world.providers.hubtel.latestCode(phone),
+      })
+    ).body.registrationToken as string
+  }
+  const complete = (registrationToken: string) =>
+    world.api.post(`${auth}/registration/complete`, {
+      registrationToken,
+      name: "Two Tabs",
+    })
+  const [first, second] = [await verify(), await verify()]
+  accepted(await complete(first))
+  world.check("registration for a registered phone", await complete(second))
 })
 
 test("signs in with a phone code", async () => {
@@ -115,12 +134,13 @@ test("signs in with a phone code", async () => {
   ).body
   agent.token = session.token
 
-  const sent = world.providers.hubtel.requests.length
-  world.check(
+  // A new number gets a code like any other, and the answer looks the same.
+  const unknown = world.check(
     "login code for an unknown phone",
     await world.api.post(`${auth}/login/otp`, { phone: "0249999999" })
-  )
-  assert.equal(world.providers.hubtel.requests.length, sent, "no SMS is sent")
+  ).body
+  assert.deepEqual(Object.keys(unknown), Object.keys(challenge))
+  assert.equal(world.providers.hubtel.codes("0249999999").length, 1)
   world.check(
     "login with a malformed phone",
     await world.api.post(`${auth}/login/otp`, { phone: "nope" })
@@ -158,7 +178,7 @@ test("a code stops working after five wrong tries and when it expires", async ()
 
 const codeWhileSmsIsDown = () => {
   world.providers.hubtel.once("POST /", { status: 500, body: {} })
-  return world.api.post(`${auth}/registration/otp`, { phone: "0247777777" })
+  return world.api.post(`${auth}/login/otp`, { phone: "0247777777" })
 }
 
 test("says so when the SMS cannot be sent", async () => {

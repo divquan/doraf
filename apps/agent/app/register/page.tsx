@@ -1,9 +1,6 @@
-import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 
-import { AuthFlow } from "@/components/auth-flow"
-
-export const metadata: Metadata = { title: "Open your store" }
-
+/** Links to this page are out there. Signing in also opens a store. */
 export default function RegisterPage() {
-  return <AuthFlow mode="register" />
+  redirect("/login")
 }

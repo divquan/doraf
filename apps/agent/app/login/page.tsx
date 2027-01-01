@@ -16,5 +16,5 @@ export default async function LoginPage() {
   }
   if (signedIn) redirect("/dashboard")
 
-  return <AuthFlow mode="login" />
+  return <AuthFlow />
 }

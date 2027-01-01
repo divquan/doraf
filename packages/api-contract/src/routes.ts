@@ -18,8 +18,6 @@ export const ROUTES: Route[] = [
   accepts("GET /health/ready"),
   accepts("GET /v1/catalog/products"),
 
-  both("POST /v1/agent-auth/registration/otp"),
-  both("POST /v1/agent-auth/registration/verify"),
   both("POST /v1/agent-auth/registration/complete"),
   both("POST /v1/agent-auth/login/otp"),
   both("POST /v1/agent-auth/login/verify"),

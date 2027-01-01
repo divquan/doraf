@@ -41,11 +41,9 @@ func New(
 
 func (s *Service) Routes(router *httpx.Router) {
 	const auth = "/v1/agent-auth/"
-	router.Handle("POST "+auth+"registration/otp", s.startRegistration)
-	router.Handle("POST "+auth+"registration/verify", s.verifyRegistration)
-	router.Handle("POST "+auth+"registration/complete", s.completeRegistration)
 	router.Handle("POST "+auth+"login/otp", s.startLogin)
 	router.Handle("POST "+auth+"login/verify", s.verifyLogin)
+	router.Handle("POST "+auth+"registration/complete", s.completeRegistration)
 	router.Handle("POST "+auth+"withdrawals/otp", s.people.Agent(s.startWithdrawal))
 	router.Handle("POST "+auth+"withdrawals/verify", s.people.Agent(s.verifyWithdrawal))
 	router.Handle("GET "+auth+"session", s.people.Agent(session))

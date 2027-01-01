@@ -167,7 +167,7 @@ export function WithdrawDialog({
                 id="withdraw-code"
                 onChange={setCode}
                 onResend={() => run(requestCode)}
-                phoneMask={phoneMask}
+                sentTo={phoneMask}
                 value={code}
               />
             ) : (

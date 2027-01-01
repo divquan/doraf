@@ -42,47 +42,27 @@ func (s *Service) allowCode(to Phone) error {
 	return s.codes.Allow("code", string(to.Fingerprint), codesPerPhone)
 }
 
-// phoneFrom reads the number to send a code to, and the agent who has it.
-func (s *Service) phoneFrom(r *http.Request) (to Phone, agentID *string, err error) {
+// startLogin sends a code to any number. Only the person who has the phone then
+// learns whether it has an account.
+func (s *Service) startLogin(w http.ResponseWriter, r *http.Request) error {
 	value, err := httpx.Body(r, readPhone)
 	if err != nil {
-		return to, nil, err
+		return err
 	}
-	if to, err = ProtectPhone(s.config.Keys, value); err != nil {
-		return to, nil, err
+	to, err := ProtectPhone(s.config.Keys, value)
+	if err != nil {
+		return err
 	}
 	if err := s.allowCode(to); err != nil {
-		return to, nil, err
+		return err
 	}
-	found, err := s.queries.FindAgentByPhone(r.Context(), to.Fingerprint)
+	agentID, err := s.queries.FindAgentByPhone(r.Context(), to.Fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return to, nil, nil
-	}
-	return to, &found, err
-}
-
-func (s *Service) startRegistration(w http.ResponseWriter, r *http.Request) error {
-	to, agentID, err := s.phoneFrom(r)
-	if err != nil {
+		return s.sendCode(w, r, registering, to, nil)
+	} else if err != nil {
 		return err
 	}
-	if agentID != nil {
-		return errPhoneTaken
-	}
-	return s.sendCode(w, r, registering, to, nil)
-}
-
-var errPhoneTaken = httpx.Conflict("An agent account already exists for this phone number")
-
-func (s *Service) startLogin(w http.ResponseWriter, r *http.Request) error {
-	to, agentID, err := s.phoneFrom(r)
-	if err != nil {
-		return err
-	}
-	if agentID == nil { // Answer as if there were an account.
-		return httpx.JSON(w, http.StatusCreated, codeSent{uuid.NewV4().String(), time.Now().Add(s.config.Agents.OTPTTL), to.Mask})
-	}
-	return s.sendCode(w, r, signingIn, to, agentID)
+	return s.sendCode(w, r, signingIn, to, &agentID)
 }
 
 // RegisteredPhone is the number an agent signs in with and is paid to.
@@ -171,10 +151,12 @@ func readCode(f *httpx.Fields) codeAnswer {
 var errCode = httpx.Unauthorized("The verification code is invalid")
 
 // checkCode counts an attempt and then compares. A code for a withdrawal only
-// works for the agent who asked for it.
-func (s *Service) checkCode(ctx context.Context, purpose string, answer codeAnswer, onlyAgentID *string) (agentID *string, err error) {
+// works for the agent who asked for it. It returns nil for a new number.
+func (s *Service) checkCode(
+	ctx context.Context, answer codeAnswer, onlyAgentID *string, purposes ...string,
+) (agentID *string, err error) {
 	challenge, err := s.queries.TryChallenge(ctx, agentsdb.TryChallengeParams{
-		ID: answer.challengeID, Purpose: purpose, OnlyAgentID: onlyAgentID,
+		ID: answer.challengeID, Purposes: purposes, OnlyAgentID: onlyAgentID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errCode
@@ -196,33 +178,24 @@ func consume(ctx context.Context, queries *agentsdb.Queries, use agentsdb.Consum
 	return err
 }
 
-// verifyFor checks a code and returns a token that allows the next step.
-func (s *Service) verifyFor(r *http.Request, purpose string, onlyAgentID *string, ttl time.Duration) (string, time.Time, error) {
-	expiresAt := time.Now().Add(ttl)
-	answer, err := httpx.Body(r, readCode)
-	if err != nil {
-		return "", expiresAt, err
-	}
-	if _, err := s.checkCode(r.Context(), purpose, answer, onlyAgentID); err != nil {
-		return "", expiresAt, err
-	}
-	token := seal.Token()
-	return token, expiresAt, consume(r.Context(), s.queries, agentsdb.ConsumeChallengeParams{
-		ID: answer.challengeID, CompletionTokenFingerprint: s.completionFingerprint(token),
+// allowNext uses a checked code up and returns a token that allows the next step.
+func (s *Service) allowNext(ctx context.Context, challengeID string, ttl time.Duration) (string, time.Time, error) {
+	token, expiresAt := seal.Token(), time.Now().Add(ttl)
+	return token, expiresAt, consume(ctx, s.queries, agentsdb.ConsumeChallengeParams{
+		ID: challengeID, CompletionTokenFingerprint: s.completionFingerprint(token),
 		CompletionExpiresAt: &expiresAt,
 	})
 }
 
-func (s *Service) verifyRegistration(w http.ResponseWriter, r *http.Request) error {
-	token, expiresAt, err := s.verifyFor(r, registering, nil, s.config.Agents.RegistrationTTL)
+func (s *Service) verifyWithdrawal(w http.ResponseWriter, r *http.Request, agent identity.Agent) error {
+	answer, err := httpx.Body(r, readCode)
 	if err != nil {
 		return err
 	}
-	return httpx.JSON(w, http.StatusCreated, map[string]any{"registrationToken": token, "expiresAt": expiresAt})
-}
-
-func (s *Service) verifyWithdrawal(w http.ResponseWriter, r *http.Request, agent identity.Agent) error {
-	token, expiresAt, err := s.verifyFor(r, withdrawing, &agent.ID, s.config.Agents.OTPTTL)
+	if _, err := s.checkCode(r.Context(), answer, &agent.ID, withdrawing); err != nil {
+		return err
+	}
+	token, expiresAt, err := s.allowNext(r.Context(), answer.challengeID, s.config.Agents.OTPTTL)
 	if err != nil {
 		return err
 	}
@@ -246,6 +219,8 @@ type signedIn struct {
 	ExpiresAt time.Time      `json:"expiresAt"`
 	Agent     identity.Agent `json:"agent"`
 }
+
+var errPhoneTaken = httpx.Conflict("An agent account already exists for this phone number")
 
 type registration struct{ token, name string }
 
@@ -304,18 +279,24 @@ func (s *Service) signIn(ctx context.Context, tx pgx.Tx, agent agentsdb.GetAgent
 	}}, err
 }
 
+// verifyLogin signs an agent in. For a number without an account it returns a
+// token to open one with instead.
 func (s *Service) verifyLogin(w http.ResponseWriter, r *http.Request) error {
 	answer, err := httpx.Body(r, readCode)
 	if err != nil {
 		return err
 	}
 	ctx := r.Context()
-	agentID, err := s.checkCode(ctx, signingIn, answer, nil)
+	agentID, err := s.checkCode(ctx, answer, nil, signingIn, registering)
 	if err != nil {
 		return err
 	}
 	if agentID == nil {
-		return errCode
+		token, expiresAt, err := s.allowNext(ctx, answer.challengeID, s.config.Agents.RegistrationTTL)
+		if err != nil {
+			return err
+		}
+		return httpx.JSON(w, http.StatusCreated, map[string]any{"registrationToken": token, "expiresAt": expiresAt})
 	}
 	result, err := db.InTx(ctx, s.pool, func(tx pgx.Tx) (none signedIn, err error) {
 		queries := s.queries.WithTx(tx)
