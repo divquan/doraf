@@ -245,13 +245,19 @@ test("takes unsold vouchers off sale for good", async () => {
     "inventory afterwards",
     await world.api.get("/v1/admin/inventory", as(administrator))
   )
-  world.checkValue(
-    "audit trail",
-    await world.db.query(
-      `SELECT action, actor_role, reason, safe_metadata FROM audit_event
-       WHERE entity_type = 'INVENTORY_BATCH' ORDER BY created_at`
-    )
+  const trail = await world.db.query<{
+    safe_metadata: { testAgentIds?: string[] }
+  }>(
+    `SELECT action, actor_role, reason, safe_metadata FROM audit_event
+     WHERE entity_type = 'INVENTORY_BATCH' ORDER BY created_at`
   )
+  // Agents are listed by ID, and IDs are random: put the first agent first.
+  for (const { safe_metadata } of trail) {
+    safe_metadata.testAgentIds?.sort(
+      (a, b) => Number(b === tester.id) - Number(a === tester.id)
+    )
+  }
+  world.checkValue("audit trail", trail)
   world.checkValue(
     "removal events",
     await world.db.query(
