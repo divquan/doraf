@@ -25,6 +25,7 @@ architecture, security, money movement, or operations.
 - [ADR-0017: Administrator-started manual payouts](ADR-0017-administrator-started-manual-payouts.md);
   extends ADR-0014
 - [ADR-0018: Test batches and batch removal](ADR-0018-test-batches-and-batch-removal.md)
+- [ADR-0019: Update the database when a new version starts](ADR-0019-update-the-database-at-startup.md)
 
 ## Status values
 

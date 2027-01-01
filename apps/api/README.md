@@ -33,7 +33,9 @@ TEST_DATABASE_URL=postgresql://dashchecker_test:dashchecker_test@127.0.0.1:55434
   everything at once in random order; `TEST_SEED` repeats a run and
   `TEST_ROUNDS` makes it longer.
 - `migrations`: SQL applied in name order. Add files; never edit an applied one,
-  because `migrate` and `serve` refuse a changed file.
+  because `migrate` and `serve` refuse a changed file. The previous version is
+  still running when a migration is applied, so it must keep working afterwards:
+  add first, and remove only what no running version uses.
 
 Transactions take their locks in one order, listed at `InTx` in
 `internal/platform/db/tx.go`. Follow it in new code, or two requests can block
@@ -70,22 +72,22 @@ use to trace it. Codes, vouchers, and phone numbers are removed first.
 Any setting can come from a file instead: `NAME_FILE=/path` replaces `NAME`. The
 service lists every bad setting at once and never prints a secret.
 
-| Setting                                                                | Needed        | Meaning                                                   |
-| ---------------------------------------------------------------------- | ------------- | --------------------------------------------------------- |
-| `APP_ENV`                                                              |               | `development` (default) or `production`                   |
-| `PORT`                                                                 |               | Plain HTTP, 3000 by default and 8080 in the image         |
-| `DATABASE_URL`                                                         | yes           | Direct or session connection, not a transaction pooler    |
-| `DIRECT_URL`                                                           |               | Used by `migrate` and `seed` instead, for a separate role |
-| `DASHCHECKER_CRYPTO_KEYS_JSON`                                         | yes           | Nine keys, all different; see below                       |
-| `DASHCHECKER_STOREFRONT_URL`                                           | in production | Where buyers shop                                         |
-| `DASHCHECKER_WEB_APP_SECRET`                                           | in production | Shared with the three web apps; see below                 |
-| `PAYSTACK_SECRET_KEY`                                                  | yes           | `sk_live_` in production, `sk_test_` otherwise            |
-| `PAYSTACK_MODE`, `PAYSTACK_GUEST_EMAIL_DOMAIN`                         | in production | `live`, and a domain you control                          |
-| `INTERNAL_AUTH_RP_NAME`, `INTERNAL_AUTH_RP_ID`, `INTERNAL_AUTH_ORIGIN` | yes           | Administrator passkeys                                    |
-| `HUBTEL_CLIENT_ID`, `HUBTEL_CLIENT_SECRET`, `HUBTEL_SENDER_ID`         | together      | SMS                                                       |
-| `LOOPS_API_KEY`, `LOOPS_VOUCHER_TRANSACTIONAL_ID`                      | together      | Email                                                     |
-| `ALERT_EMAIL`, `LOOPS_ALERT_TRANSACTIONAL_ID`                          | together      | Email about problems, through Loops                       |
-| `TLS_DOMAINS`                                                          |               | Domains to serve over HTTPS, separated by commas          |
+| Setting                                                                | Needed        | Meaning                                                     |
+| ---------------------------------------------------------------------- | ------------- | ----------------------------------------------------------- |
+| `APP_ENV`                                                              |               | `development` (default) or `production`                     |
+| `PORT`                                                                 |               | Plain HTTP, 3000 by default and 8080 in the image           |
+| `DATABASE_URL`                                                         | yes           | Direct or session connection, not a transaction pooler      |
+| `DIRECT_URL`                                                           |               | Used for migrations and `seed` instead, for a separate role |
+| `DASHCHECKER_CRYPTO_KEYS_JSON`                                         | yes           | Nine keys, all different; see below                         |
+| `DASHCHECKER_STOREFRONT_URL`                                           | in production | Where buyers shop                                           |
+| `DASHCHECKER_WEB_APP_SECRET`                                           | in production | Shared with the three web apps; see below                   |
+| `PAYSTACK_SECRET_KEY`                                                  | yes           | `sk_live_` in production, `sk_test_` otherwise              |
+| `PAYSTACK_MODE`, `PAYSTACK_GUEST_EMAIL_DOMAIN`                         | in production | `live`, and a domain you control                            |
+| `INTERNAL_AUTH_RP_NAME`, `INTERNAL_AUTH_RP_ID`, `INTERNAL_AUTH_ORIGIN` | yes           | Administrator passkeys                                      |
+| `HUBTEL_CLIENT_ID`, `HUBTEL_CLIENT_SECRET`, `HUBTEL_SENDER_ID`         | together      | SMS                                                         |
+| `LOOPS_API_KEY`, `LOOPS_VOUCHER_TRANSACTIONAL_ID`                      | together      | Email                                                       |
+| `ALERT_EMAIL`, `LOOPS_ALERT_TRANSACTIONAL_ID`                          | together      | Email about problems, through Loops                         |
+| `TLS_DOMAINS`                                                          |               | Domains to serve over HTTPS, separated by commas            |
 
 `DASHCHECKER_CRYPTO_KEYS_JSON` is one JSON object with these names, each a value
 from `openssl rand -base64 32`: `VOUCHER_MASTER_KEY_BASE64`,
@@ -162,8 +164,15 @@ from any computer with Docker, whoever hosts the API:
 docker run --rm -e DATABASE_URL='postgresql://...' <image> bootstrap-admin "Full Name"
 ```
 
-Run `migrate` before starting each new version. `serve` refuses to start on an
-older schema.
+To update, start the new version. `serve` applies the migrations that are missing
+before it takes requests, and logs `migration applied` for each. If one fails, its
+changes are undone and the new version does not start. One that needs a table that
+stays busy for five seconds fails too, so that sales do not wait for it; start the
+new version again.
+
+Run `migrate` from the new image first when a migration takes long, or when
+`serve` has a database role that may not change tables. `serve` then finds nothing
+to do. It never sets up an empty database, because the address may be wrong.
 
 With `TLS_DOMAINS` set, the service gets and renews its own certificates from
 Let's Encrypt, and redirects plain HTTP. Ports 80 and 443 must be reachable. If

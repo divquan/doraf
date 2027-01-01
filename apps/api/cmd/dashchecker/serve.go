@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/acme/autocert"
 
@@ -38,14 +39,11 @@ import (
 const shutdownTimeout = 8 * time.Second
 
 func serve(ctx context.Context, settings config.Config, logger *slog.Logger) error {
-	database, err := db.Open(ctx, string(settings.DatabaseURL))
+	database, err := openDatabase(ctx, settings, logger)
 	if err != nil {
 		return err
 	}
 	defer database.Close()
-	if err := migrate.Check(ctx, database, migrations.Files); err != nil {
-		return err
-	}
 	api := newApp(database, settings, logger)
 
 	working, stop := context.WithCancel(ctx)
@@ -61,6 +59,38 @@ func serve(ctx context.Context, settings config.Config, logger *slog.Logger) err
 		// Whatever is left runs again after its lease.
 		return err
 	}
+}
+
+// openDatabase connects, and updates a database that is older than this version.
+// It changes nothing in one that is up to date, so that the service can run
+// with a role that may not change tables. It refuses an empty one, because that
+// is more often a wrong address than a new shop.
+func openDatabase(ctx context.Context, settings config.Config, logger *slog.Logger) (*pgxpool.Pool, error) {
+	database, err := db.Open(ctx, string(settings.DatabaseURL))
+	if err != nil {
+		return nil, err
+	}
+	err = migrate.Check(ctx, database, migrations.Files)
+	if errors.Is(err, migrate.ErrPending) {
+		logger.Info("updating the database")
+		var applied []string
+		err = connected(ctx, settings.MigrationURL, func(connection *pgx.Conn) (err error) {
+			applied, err = migrate.Up(ctx, connection, migrations.Files)
+			return err
+		})
+		for _, name := range applied {
+			logger.Info("migration applied", "name", name)
+		}
+		if err == nil {
+			// DIRECT_URL can name another database by mistake.
+			err = migrate.Check(ctx, database, migrations.Files)
+		}
+	}
+	if err != nil {
+		database.Close()
+		return nil, err
+	}
+	return database, nil
 }
 
 // app is every part of the API, connected.

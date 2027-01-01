@@ -30,6 +30,8 @@ type Config struct {
 	Production  bool
 	Port        int
 	DatabaseURL Secret
+	// MigrationURL is for schema changes, and may use another database role.
+	MigrationURL Secret
 
 	TLS      TLS
 	Keys     Keys
@@ -116,10 +118,12 @@ type Lookup func(name string) string
 func Load(lookup Lookup) (Config, error) {
 	r := reader{lookup: lookup}
 	production := r.production()
+	database := r.databaseURL("DATABASE_URL")
 	config := Config{
 		Production:    production,
 		Port:          r.port("PORT", 3000),
-		DatabaseURL:   r.databaseURL("DATABASE_URL"),
+		DatabaseURL:   database,
+		MigrationURL:  r.migrationURL(database),
 		TLS:           r.tls(),
 		Keys:          r.keys(),
 		Paystack:      r.paystack(production),
@@ -139,15 +143,14 @@ func Load(lookup Lookup) (Config, error) {
 	return config, errors.Join(r.problems...)
 }
 
-// LoadMigrationURL returns the connection for schema changes. DIRECT_URL lets
-// migrations use a different database role from the running service.
+// LoadMigrationURL returns Config.MigrationURL for commands that need no other
+// setting.
 func LoadMigrationURL(lookup Lookup) (Secret, error) {
 	r := reader{lookup: lookup}
-	name := "DATABASE_URL"
-	if r.optional("DIRECT_URL") != "" {
-		name = "DIRECT_URL"
+	address := r.migrationURL("")
+	if address == "" {
+		address = r.databaseURL("DATABASE_URL")
 	}
-	address := r.databaseURL(name)
 	return address, errors.Join(r.problems...)
 }
 
@@ -250,6 +253,14 @@ func (r *reader) databaseURL(name string) Secret {
 		r.fail("%s must be a PostgreSQL connection URL", name)
 	}
 	return Secret(value)
+}
+
+// migrationURL is DIRECT_URL, or the service's own address without it.
+func (r *reader) migrationURL(service Secret) Secret {
+	if r.optional("DIRECT_URL") == "" {
+		return service
+	}
+	return r.databaseURL("DIRECT_URL")
 }
 
 func (r *reader) tls() TLS {
