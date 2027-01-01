@@ -106,6 +106,10 @@ to pay. An order must preserve both numbers when they differ.
 An agent signs in using their phone number and an SMS one-time password. Agents
 do not create a reusable password or sign-in PIN in the MVP.
 
+Signing in and registering start the same way. Every number gets a code, and a
+number without an account is then asked for a name. See
+[Agent portal](./04-agent-portal.md#authentication).
+
 ### PF-015 — Unique agent phone number
 
 A phone number can be associated with only one agent account.

@@ -1,6 +1,6 @@
 {
   "registration with a bad phone": {
-    "route": "POST /v1/agent-auth/registration/otp",
+    "route": "POST /v1/agent-auth/login/otp",
     "status": 400,
     "headers": {
       "cache-control": "no-store",
@@ -15,7 +15,7 @@
     }
   },
   "registration code": {
-    "route": "POST /v1/agent-auth/registration/otp",
+    "route": "POST /v1/agent-auth/login/otp",
     "status": 201,
     "headers": {
       "cache-control": "no-store",
@@ -35,7 +35,7 @@
     "RegisteredDelivery": true
   },
   "registration with a wrong code": {
-    "route": "POST /v1/agent-auth/registration/verify",
+    "route": "POST /v1/agent-auth/login/verify",
     "status": 401,
     "headers": {
       "cache-control": "no-store",
@@ -48,7 +48,7 @@
     }
   },
   "registration with a malformed code": {
-    "route": "POST /v1/agent-auth/registration/verify",
+    "route": "POST /v1/agent-auth/login/verify",
     "status": 400,
     "headers": {
       "cache-control": "no-store",
@@ -63,7 +63,7 @@
     }
   },
   "registration verified": {
-    "route": "POST /v1/agent-auth/registration/verify",
+    "route": "POST /v1/agent-auth/login/verify",
     "status": 201,
     "headers": {
       "cache-control": "no-store",
@@ -75,7 +75,7 @@
     }
   },
   "registration code used twice": {
-    "route": "POST /v1/agent-auth/registration/verify",
+    "route": "POST /v1/agent-auth/login/verify",
     "status": 401,
     "headers": {
       "cache-control": "no-store",
@@ -137,7 +137,7 @@
     }
   },
   "registration for a registered phone": {
-    "route": "POST /v1/agent-auth/registration/otp",
+    "route": "POST /v1/agent-auth/registration/complete",
     "status": 409,
     "headers": {
       "cache-control": "no-store",
@@ -1095,6 +1095,13 @@
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
+      "today": {
+        "orderCount": 0,
+        "unitsSold": 0,
+        "agentProfitMinor": "0",
+        "platformProfitMinor": "0",
+        "retailTotalMinor": "0"
+      },
       "thisWeek": {
         "orderCount": 0,
         "unitsSold": 0,
@@ -1103,13 +1110,6 @@
         "retailTotalMinor": "0"
       },
       "total": {
-        "orderCount": 0,
-        "unitsSold": 0,
-        "agentProfitMinor": "0",
-        "platformProfitMinor": "0",
-        "retailTotalMinor": "0"
-      },
-      "today": {
         "orderCount": 0,
         "unitsSold": 0,
         "agentProfitMinor": "0",

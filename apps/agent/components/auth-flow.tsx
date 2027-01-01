@@ -1,7 +1,6 @@
 "use client"
 
 import { type FormEvent, useRef, useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { Alert } from "@workspace/ui/components/alert"
@@ -20,16 +19,23 @@ import { messageOf, send } from "@workspace/ui/lib/request"
 import { CodeStep } from "@/components/code-step"
 import { sitePage } from "@/lib/storefront-url"
 
-type Mode = "login" | "register"
 type Step = "phone" | "code" | "name"
 
 interface Challenge {
   challengeId: string
-  phoneMask: string
 }
 
-/** Signing in and registering: a phone number, then a code, then a name. */
-export function AuthFlow({ mode }: { mode: Mode }) {
+const titles: Record<Step, string> = {
+  phone: "Sign in or open your store",
+  code: "Enter the code",
+  name: "Welcome. What is your name?",
+}
+
+/**
+ * One way in for everyone: a phone number, then a code. Only a number without a
+ * store is then asked for a name, so nobody has to know which one they need.
+ */
+export function AuthFlow() {
   const router = useRouter()
   const codeForm = useRef<HTMLFormElement>(null)
   const [step, setStep] = useState<Step>("phone")
@@ -38,8 +44,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const [code, setCode] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const registering = mode === "register"
-  const path = `/api/agent-auth/${registering ? "registration" : "login"}`
+  const [otherNumber, setOtherNumber] = useState(false)
 
   async function run(action: () => Promise<void>): Promise<boolean> {
     setError(null)
@@ -56,7 +61,9 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   }
 
   async function requestCode() {
-    setChallenge(await send<Challenge>(`${path}/otp`, { body: { phone } }))
+    setChallenge(
+      await send<Challenge>("/api/agent-auth/login/otp", { body: { phone } })
+    )
     setCode("")
     setStep("code")
   }
@@ -69,10 +76,13 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   function verify(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
-      await send(`${path}/verify`, {
-        body: { challengeId: challenge?.challengeId, code },
-      })
-      if (registering) setStep("name")
+      // Ready for another try if this one is wrong.
+      setCode("")
+      const { isNew } = await send<{ isNew: boolean }>(
+        "/api/agent-auth/login/verify",
+        { body: { challengeId: challenge?.challengeId, code } }
+      )
+      if (isNew) setStep("name")
       else enter()
     })
   }
@@ -81,25 +91,25 @@ export function AuthFlow({ mode }: { mode: Mode }) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get("name") ?? "")
     void run(async () => {
-      await send(`${path}/complete`, { body: { name: name.trim() } })
+      await send("/api/agent-auth/registration/complete", {
+        body: { name: name.trim() },
+      })
       enter()
     })
   }
 
-  const title =
-    step === "code"
-      ? "Enter the code"
-      : step === "name"
-        ? "What is your name?"
-        : registering
-          ? "Open your store"
-          : "Sign in"
+  function changeNumber(hasStore: boolean) {
+    setOtherNumber(hasStore)
+    if (hasStore) setPhone("")
+    setError(null)
+    setStep("phone")
+  }
 
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col gap-8 px-4 py-8 sm:justify-center">
       <Logo className="self-start" size="md" />
       <Card>
-        <h1 className="text-xl">{title}</h1>
+        <h1 className="text-xl">{titles[step]}</h1>
 
         {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -123,13 +133,19 @@ export function AuthFlow({ mode }: { mode: Mode }) {
                   value={phone}
                 />
                 <FieldDescription>
-                  {registering
-                    ? "We text you a code. Your earnings are paid to this number, so use the one with your Mobile Money."
-                    : "We text you a code. There is no password."}
+                  {otherNumber
+                    ? "Enter the number you opened your store with. We text you a code."
+                    : "New or returning, we text you a code. There is no password."}
                 </FieldDescription>
+                {otherNumber ? null : (
+                  <FieldDescription>
+                    We pay your earnings to this number, so use the one with
+                    your Mobile Money.
+                  </FieldDescription>
+                )}
               </Field>
               <Button pending={pending} size="lg" type="submit">
-                Send code
+                Text me a code
               </Button>
             </FieldGroup>
           </form>
@@ -144,7 +160,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
                 onChange={setCode}
                 onComplete={() => codeForm.current?.requestSubmit()}
                 onResend={() => run(requestCode)}
-                phoneMask={challenge.phoneMask}
+                sentTo={phone.trim()}
                 value={code}
               />
               <Button
@@ -157,10 +173,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
               </Button>
               <Button
                 disabled={pending}
-                onClick={() => {
-                  setStep("phone")
-                  setError(null)
-                }}
+                onClick={() => changeNumber(false)}
                 type="button"
                 variant="ghost"
               >
@@ -173,6 +186,12 @@ export function AuthFlow({ mode }: { mode: Mode }) {
         {step === "name" ? (
           <form onSubmit={complete}>
             <FieldGroup>
+              <p className="text-pretty text-muted-foreground">
+                <span className="whitespace-nowrap text-foreground tabular-nums">
+                  {phone.trim()}
+                </span>{" "}
+                does not have a store yet. Tell us your name to open one.
+              </p>
               <Field>
                 <FieldLabel htmlFor="name">Full name</FieldLabel>
                 <Input
@@ -189,39 +208,34 @@ export function AuthFlow({ mode }: { mode: Mode }) {
                 </FieldDescription>
               </Field>
               <Button pending={pending} size="lg" type="submit">
-                Create account
+                Open my store
+              </Button>
+              <Button
+                disabled={pending}
+                onClick={() => changeNumber(true)}
+                type="button"
+                variant="ghost"
+              >
+                I already have a store
               </Button>
             </FieldGroup>
           </form>
         ) : null}
       </Card>
 
-      {step === "name" ? null : (
-        <div className="flex flex-col gap-2 text-pretty text-muted-foreground">
-          <p>
-            {registering ? "Already have a store? " : "New here? "}
-            <Link
-              className="text-link text-foreground"
-              href={registering ? "/login" : "/register"}
-            >
-              {registering ? "Sign in" : "Open a store"}
-            </Link>
-          </p>
-          {registering ? (
-            <p>
-              By continuing you accept the{" "}
-              <a className="text-link" href={sitePage("/terms-of-service")}>
-                terms
-              </a>{" "}
-              and the{" "}
-              <a className="text-link" href={sitePage("/privacy-policy")}>
-                privacy policy
-              </a>
-              .
-            </p>
-          ) : null}
-        </div>
-      )}
+      {step === "name" ? (
+        <p className="text-pretty text-muted-foreground">
+          By opening a store you accept the{" "}
+          <a className="text-link" href={sitePage("/terms-of-service")}>
+            terms
+          </a>{" "}
+          and the{" "}
+          <a className="text-link" href={sitePage("/privacy-policy")}>
+            privacy policy
+          </a>
+          .
+        </p>
+      ) : null}
     </main>
   )
 }

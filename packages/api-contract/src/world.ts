@@ -179,10 +179,10 @@ export class World {
   ): Promise<Agent> {
     this.secrets.add(phone.slice(1))
     const { body: challenge } = accepted(
-      await this.api.post("/v1/agent-auth/registration/otp", { phone })
+      await this.api.post("/v1/agent-auth/login/otp", { phone })
     )
     const { body: verified } = accepted(
-      await this.api.post("/v1/agent-auth/registration/verify", {
+      await this.api.post("/v1/agent-auth/login/verify", {
         challengeId: challenge.challengeId,
         code: this.providers.hubtel.latestCode(phone),
       })

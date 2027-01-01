@@ -14,6 +14,19 @@ and request withdrawals without exposing central inventory or buyer secrets.
 Agents sign in with their registered phone number and an SMS OTP. The portal has
 no reusable password or sign-in PIN.
 
+Signing in and registering are one path, so that nobody has to know which one they
+need. The product owner asked for this on 2027-01-01, after waiting for a code that
+the sign-in form had silently not sent to a number without an account.
+
+1. Anyone enters a phone number, and always gets a code by SMS.
+2. With the right code, a number with an account is signed in. A new number is
+   welcomed, asked for a name, and gets a store. Someone who already has a store on
+   another number can go back and enter that one.
+
+Only the person who has the phone learns whether it has an account. While they wait
+for the code the portal shows the number it was sent to, and after 30 seconds it says
+what to check and offers a new code.
+
 One phone number belongs to one individual agent account. Account recovery uses
 the confirmed Administrator workflow.
 

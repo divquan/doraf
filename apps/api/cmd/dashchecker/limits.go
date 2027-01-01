@@ -20,8 +20,6 @@ var limits = map[string]httpx.Limit{
 	"GET /v1/internal-auth/session": perMinute(240),
 
 	// Agents also have a limit for each phone number, in internal/agents.
-	"POST /v1/agent-auth/registration/otp":      perMinute(10),
-	"POST /v1/agent-auth/registration/verify":   perMinute(10),
 	"POST /v1/agent-auth/registration/complete": perMinute(10),
 	"POST /v1/agent-auth/login/otp":             perMinute(10),
 	"POST /v1/agent-auth/login/verify":          perMinute(10),

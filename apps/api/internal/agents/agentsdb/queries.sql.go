@@ -523,16 +523,17 @@ func (q *Queries) SetAgentStatus(ctx context.Context, arg SetAgentStatusParams) 
 
 const tryChallenge = `-- name: TryChallenge :one
 UPDATE otp_challenge SET attempt_count = attempt_count + 1
-WHERE id = $1 AND purpose = $2 AND consumed_at IS NULL AND expires_at > now()
+WHERE id = $1 AND purpose::text = ANY($2::text[])
+  AND consumed_at IS NULL AND expires_at > now()
   AND attempt_count < max_attempts
   AND ($3::uuid IS NULL OR agent_id = $3)
 RETURNING verifier_fingerprint, agent_id
 `
 
 type TryChallengeParams struct {
-	ID          string  `json:"id"`
-	Purpose     string  `json:"purpose"`
-	OnlyAgentID *string `json:"onlyAgentId"`
+	ID          string   `json:"id"`
+	Purposes    []string `json:"purposes"`
+	OnlyAgentID *string  `json:"onlyAgentId"`
 }
 
 type TryChallengeRow struct {
@@ -543,7 +544,7 @@ type TryChallengeRow struct {
 // Counts the attempt before the code is compared, so that guessing in parallel
 // gains nothing.
 func (q *Queries) TryChallenge(ctx context.Context, arg TryChallengeParams) (TryChallengeRow, error) {
-	row := q.db.QueryRow(ctx, tryChallenge, arg.ID, arg.Purpose, arg.OnlyAgentID)
+	row := q.db.QueryRow(ctx, tryChallenge, arg.ID, arg.Purposes, arg.OnlyAgentID)
 	var i TryChallengeRow
 	err := row.Scan(&i.VerifierFingerprint, &i.AgentID)
 	return i, err

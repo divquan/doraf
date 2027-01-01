@@ -18,7 +18,8 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 -- Counts the attempt before the code is compared, so that guessing in parallel
 -- gains nothing.
 UPDATE otp_challenge SET attempt_count = attempt_count + 1
-WHERE id = $1 AND purpose = $2 AND consumed_at IS NULL AND expires_at > now()
+WHERE id = $1 AND purpose::text = ANY(sqlc.arg(purposes)::text[])
+  AND consumed_at IS NULL AND expires_at > now()
   AND attempt_count < max_attempts
   AND (sqlc.narg(only_agent_id)::uuid IS NULL OR agent_id = sqlc.narg(only_agent_id))
 RETURNING verifier_fingerprint, agent_id;
