@@ -368,15 +368,12 @@ export class World {
         token: agent.token,
       })
     )
-    const { Content } = this.providers.hubtel.requests.at(-1)!.body as {
-      Content: string
-    }
     const { body } = accepted(
       await this.api.post(
         "/v1/agent-auth/withdrawals/verify",
         {
           challengeId: challenge.challengeId,
-          code: /code is (\d{6})/.exec(Content)![1],
+          code: this.providers.hubtel.latestCode(agent.phone),
         },
         { token: agent.token }
       )
